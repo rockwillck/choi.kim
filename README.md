@@ -1,26 +1,17 @@
----
-id: "cae26f8f-a19b-4b7e-8104-fe5da4db9703"
-title: "choi.kim"
-createdAt: "2026-09-13T01:43:23.822Z"
-updatedAt: "2026-09-15T04:31:21.092Z"
-version: 18
----
 # choi.kim
 
-[Live Link](https://choi.kim)
+Personal website for William Choi-Kim ([choi.kim](https://choi.kim)).
 
-&nbsp;
+## Editing content
 
-![screenshot](https://i.ibb.co/pr4vW9qf/choi-kim.gif "screenshot")
+- Project pages live in `content/projects/<slug>.md` (YAML frontmatter + Markdown body).
+- The About page lives in `content/about.md`.
+- Run `npm run build` after editing Markdown files to update `js/projects-content.js` and the `<noscript>` fallback in `index.html`.
 
-## Design Motifs
+## Local development
 
-Playful, fun, colors
+```bash
+npm run dev
+```
 
-## Design Elements
-
-- Expanding "window" as you scroll
-- Ducks that fall and move
-- Animation/movement on every heading
-
-&nbsp;
+Serves the site locally at `http://127.0.0.1:4173`.

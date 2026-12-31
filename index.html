@@ -1,103 +1,99 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-	<meta charset="UTF-8" />
-	<title>choi.kim</title>
-	<meta name="viewport" content="width=device-width,initial-scale=1" />
-	<meta name="description" content="Playful design." />
-	<link rel="stylesheet" type="text/css" href="style.css" />
-	<link rel="icon" href="icon.png" type="image/png" />
-
-	
-	<!-- Open Graph / Facebook -->
-	<meta property="og:type" content="website" />
-	<meta property="og:url" content="https://www.choi.kim/" />
-	<meta property="og:title" content="choi.kim" />
-	<meta property="og:description" content="Playful design." />
-	<meta property="og:image" content="https://www.choi.kim/socialpreview.png" />
-
-	<!-- Twitter -->
-	<meta property="twitter:card" content="summary_large_image" />
-	<meta property="twitter:url" content="https://www.choi.kim/" />
-	<meta property="twitter:title" content="choi.kim" />
-	<meta property="twitter:description" content="Playful design." />
-	<meta property="twitter:image" content="https://www.choi.kim/socialpreview.png" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>choi.kim</title>
+  <meta name="description" content="William Choi-Kim is building for fun @Princeton">
+  <link rel="canonical" href="https://choi.kim/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://choi.kim/">
+  <meta property="og:title" content="choi.kim">
+  <meta property="og:description" content="William Choi-Kim is building for fun @Princeton">
+  <meta property="og:image" content="https://choi.kim/assets/scene/fisheye-room-bg.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="choi.kim">
+  <meta name="twitter:description" content="William Choi-Kim is building for fun @Princeton">
+  <meta name="twitter:image" content="https://choi.kim/assets/scene/fisheye-room-bg.jpg">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Condensed:ital,wght@0,400;0,500;0,600;1,400&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap"
+    rel="stylesheet"
+  >
+  <link rel="preload" as="image" href="assets/scene/fisheye-room-bg.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/scene/fisheye-depth-bg.png" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/scene/fisheye-subject-poses.png" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/scene/fisheye-subject-poses-depth.png" fetchpriority="high">
+  <link rel="stylesheet" href="styles/main.css">
 </head>
-<body>
-	<div class="buffer"></div>
-	<div id="all">
-		<div class="hero">
-			<div class="hiddenMsg">
-				tap to add ducks
-			</div>
-			<div class="heroNameContainer">
-				<div class="heroName" aria-label="choi.kim"><div class="heroNameInner">c</div><div class="heroNameInner">h</div><div class="heroNameInner">o</div><div class="heroNameInner">i</div><div class="heroNameInner">.</div></div>
-				<div class="heroName hn2" aria-hidden="true"><div class="heroNameInner">k</div><div class="heroNameInner">i</div><div class="heroNameInner">m</div></div>
-			</div>
-			<div class="duckContainer">
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
-					<polygon points="0,100 80,100 80,0 40,0 40,50 0,50" fill="var(--accent-color)" />
-					<rect x="80" y="15" width="20" height="15" fill="orange" />
-					<rect x="65" y="10" width="10" height="10" fill="var(--main-color)" />
-				</svg>
-			</div>
-			<div class="duckContainer baby">
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
-					<polygon points="0,100 80,100 80,0 40,0 40,50 0,50" fill="white" />
-					<rect x="80" y="15" width="20" height="15" fill="orange" />
-					<rect x="65" y="10" width="10" height="10" fill="var(--main-color)" />
-				</svg>
-			</div>
-			<div class="duckContainer baby">
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
-					<polygon points="0,100 80,100 80,0 40,0 40,50 0,50" fill="var(--accent-color)" />
-					<rect x="80" y="15" width="20" height="15" fill="orange" />
-					<rect x="65" y="10" width="10" height="10" fill="var(--main-color)" />
-				</svg>
-			</div>
-			<div class="halftoneOverlay" aria-hidden="true">
-				<img src="grunge.webp" loading="lazy">
-			</div>
+<body class="page-home">
+  <main class="sphere-stage">
+    <h1 class="visually-hidden">William Choi-Kim — Projects</h1>
 
-			<div class="scrolldown">
-				↓
-			</div>
-		</div>
-		<div class="content">
-			<p>A <b>design</b> and <b>development</b> label with a focus on bringing a human touch back to modern software.</p>
-			<h1 id="products"><p id="productsChild">Products</p></h1>
-			<p><svg class="productFavicon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--main-color)"/><g transform="translate(5, 19) scale(0.115)"><g transform="translate(6.91, 8.0)"><path fill="white" stroke="var(--main-color)" stroke-width="7" stroke-linejoin="round" d="m448.39752 180.27815c1.3480835 -14.672501 -39.150757 -30.402466 -90.456696 -35.13385c-51.30597 -4.7313843 -93.99051 3.3274841 -95.33859 18.0c-1.3480835 14.672501 39.150757 30.402466 90.456696 35.13385c51.30594 4.7313843 93.99048 -3.3274841 95.33859 -18.0z"/><path fill="white" stroke="var(--main-color)" stroke-width="7" stroke-linejoin="round" d="m418.84567 192.7506c1.3480835 -14.672516 -39.150757 -30.402481 -90.456696 -35.133865c-51.30597 -4.7313843 -93.99049 3.3274994 -95.33859 18.0c-1.3480988 14.672516 39.150757 30.402481 90.456696 35.133865c51.30594 4.7313843 93.99048 -3.3274841 95.33859 -18.0z"/><path fill="white" stroke="var(--main-color)" stroke-width="7" stroke-linejoin="round" d="m132.46982 145.04987c0 -36.34642 57.709442 -65.81102 128.89764 -65.81102c71.1882 0 128.89764 29.4646 128.89764 65.81102c0 36.34642 -57.709442 65.81102 -128.89764 65.81102c-71.1882 0 -128.89764 -29.4646 -128.89764 -65.81102z"/><path fill="white" stroke="var(--main-color)" stroke-width="7" stroke-linejoin="round" d="m75.379654 17.448195c0 -9.636717 7.8121033 -17.44882 17.448822 -17.44882l5.952751 0c4.627716 0 9.065887 1.8383524 12.338181 5.1106405c3.2722855 3.2722883 5.1106415 7.7104635 5.1106415 12.338179l0 0c0 9.636717 -7.8121033 17.44882 -17.448822 17.44882l-5.952751 0c-9.636719 0 -17.448822 -7.8121033 -17.448822 -17.44882z"/><path fill="white" stroke="var(--main-color)" stroke-width="7" stroke-linejoin="round" d="m132.46982 17.448818c0 -9.636716 7.8121033 -17.448818 17.448822 -17.448818l5.9527435 0c4.627716 0 9.065903 1.8383524 12.338181 5.1106405c3.272293 3.2722883 5.1106415 7.7104635 5.1106415 12.338178l0 0c0 9.636717 -7.8121033 17.448818 -17.448822 17.448818l-5.9527435 0c-9.636719 0 -17.448822 -7.8121014 -17.448822 -17.448818z"/><path fill="white" stroke="var(--main-color)" stroke-width="7" stroke-linejoin="round" d="m2.4400861 192.7506c-1.3480967 -14.672516 39.150745 -30.402481 90.456696 -35.133865c51.305946 -4.7313843 93.990486 3.3274994 95.338585 18.0c1.3480988 14.672516 -39.150757 30.402481 -90.456696 35.133865c-51.30595 4.7313843 -93.990486 -3.3274841 -95.338585 -18.0z"/><path fill="white" stroke="var(--main-color)" stroke-width="7" stroke-linejoin="round" d="m18.288713 116.1706c0 -52.29745 42.395462 -94.69291 94.69292 -94.69291l32.25197 0c25.11412 0 49.19963 9.976547 66.95801 27.734911c17.758362 17.75837 27.73491 41.84388 27.73491 66.958l0 0c0 52.297447 -42.395462 94.69291 -94.69292 94.69291l-32.25197 0c-52.297455 0 -94.69292 -42.395462 -94.69292 -94.69291z"/><path fill="white" stroke="var(--main-color)" stroke-width="7" stroke-linejoin="round" d="m118.67243 203.49863c-1.3480988 -14.672516 39.15075 -30.402481 90.45669 -35.133865c51.30597 -4.7313843 93.99048 3.3274994 95.33859 18.0c1.3480835 14.672516 -39.150757 30.402481 -90.456696 35.133865c-51.305954 4.7313843 -93.990486 -3.3274841 -95.338585 -18.0z"/><path fill="white" d="m221.12708 147.06616c0 -33.01532 26.862915 -59.779526 60.0 -59.779526c15.912994 0 31.174225 6.2981873 42.426422 17.509018c11.252167 11.210838 17.573578 26.416 17.573578 42.270508c0 33.01532 -26.862915 59.779526 -60.0 59.779526c-33.137085 0 -60.0 -26.764206 -60.0 -59.779526z"/><path fill="var(--main-color)" d="m58.85105 77.585724l0 -5.484375l10.78125 0l0 5.484375l-10.78125 0zm68.88672 0l0 -5.484375l10.781242 0l0 5.484375l-10.781242 0z"/><path fill="var(--main-color)" d="m92.815895 114.02635l0 -5.484375l5.484375 0l0 5.484375l-5.484375 0z"/></g></g></svg><a href="https://pookbook.choi.kim/" target="_blank" rel="noopener noreferrer">pookbook</a>, the productivity app for on-the-go.</p>
-			<p><svg class="productFavicon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--main-color)"/><rect x="6" y="10" width="52" height="7" fill="rgba(255, 255, 255, 0.15)"/><rect x="6" y="24" width="52" height="7" fill="rgba(255, 255, 255, 0.15)"/><rect x="6" y="38" width="52" height="7" fill="rgba(255, 255, 255, 0.15)"/><rect x="6" y="52" width="52" height="7" fill="rgba(255, 255, 255, 0.15)"/><line x1="19" y1="6" x2="19" y2="58" stroke="rgba(255, 255, 255, 0.2)" stroke-width="1.5"/><line x1="32" y1="6" x2="32" y2="58" stroke="rgba(255, 255, 255, 0.3)" stroke-width="2"/><line x1="45" y1="6" x2="45" y2="58" stroke="rgba(255, 255, 255, 0.2)" stroke-width="1.5"/><rect x="8" y="45" width="10" height="7" rx="1.5" fill="white" opacity="0.6"/><rect x="19" y="31" width="12" height="7" rx="1.5" fill="white" opacity="0.75"/><rect x="32" y="17" width="12" height="7" rx="1.5" fill="white" opacity="0.95"/><rect x="45" y="31" width="11" height="7" rx="1.5" fill="white" opacity="0.75"/><path d="M 6 48 C 14 48, 16 20, 32 20 C 48 20, 50 48, 58 48" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="20" r="3" fill="var(--main-color)" stroke="white" stroke-width="1.5"/></svg><a href="https://pythagora.choi.kim/" target="_blank" rel="noopener noreferrer">Pythagora</a>, Write Music with Math.</p>
-			<p><svg class="productFavicon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--main-color)"/><rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="white" stroke-width="2" stroke-opacity="0.3"/><g font-family="'MS Gothic', 'IPAGothic', 'Yu Gothic', 'Meiryo', monospace, sans-serif" font-size="12" font-weight="bold" fill="white" text-anchor="middle"><text x="8" y="21">|</text><text x="8" y="38">|</text><text x="8" y="54">|</text><text x="21" y="21">ﾍ</text><text x="32" y="19">⌒</text><text x="43" y="21">ヽ</text><text x="52" y="21">ﾌ</text><text x="21" y="38">・</text><text x="32" y="38">ω</text><text x="43" y="38">・</text><text x="53" y="38">）</text><text x="22" y="54">⊂</text><text x="44" y="54">ノ</text></g></svg><a href="https://chitter.choi.kim/" target="_blank" rel="noopener noreferrer">Chitter</a>, Air-Gapped File Transfer.</p>
-			<h1>In the <pre id="pipe" aria-hidden="true">‎ ‎ ‎ ‎ ‎ ‎ ‎ ⢀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⡀‎ ‎ ‎ ‎ ‎ ‎ ‎ 
-‎ ⠠⢴⣶⣿⣯⣉⣉⣀‎ ‎ ‎ ‎ ‎ ‎ ‎ ‎ ‎ ‎ ‎ ⢸⣇⣉⣉⣽⣿⣶⡦⠄‎ 
-‎ ⢰⣤⡄⠈⢉⡉⠉⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠋⢉⣉⣁⣠⣤⡆‎ 
-‎ ⢸⣿⡇‎ ⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇‎ 
-‎ ⠸⢿⡇‎ ⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠇‎ 
-‎ ⠸⢿⡇‎ ⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠇‎ 
-‎ ‎ ‎ ⣤⣀⠈⠉⠉⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠛⠉⣉⣉⣁⣤‎ ‎ ‎ 
-‎ ‎ ‎ ⣿⣿‎ ‎ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿‎ ‎ ‎ 
-‎ ‎ ‎ ⣿⣿‎ ‎ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿‎ ‎ ‎ 
-‎ ‎ ‎ ⣿⣿‎ ‎ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿‎ ‎ ‎ 
-‎ ‎ ‎ ⣿⣿‎ ‎ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿‎ ‎ ‎ 
-‎ ‎ ‎ ⣿⣿‎ ‎ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿‎ ‎ ‎ 
-‎ ‎ ‎ ⣿⣿‎ ‎ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿‎ ‎ ‎ 
-‎ ‎ ‎ ⣿⣿‎ ‎ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿‎ ‎ ‎ 
-‎ ‎ ‎ ⣿⣿‎ ‎ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿‎ ‎ ‎ 
-‎ ‎ ‎ ⣿⣿‎ ‎ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿‎ ‎ ‎ 
-‎ ‎ ‎ ⣿⣿‎ ‎ ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿‎ ‎ ‎ </pre><p id="pipeText">Pipeline</p></h1>
-			<p><a>Étretat</a>, for checking the weather with a dose of art.</p>
-			<p><a>AllBusiness</a>, calling cards for the 21<sup>st</sup> century.</p>
-			<h1 id="pfdgn"><p id="pfdgnChild">Playful Design</p></h1>
-			<p>The Internet's not too fun these days, and that sucks.</p>
-			<p>Everything that gets built <u>here</u> is tinged with flavor and <i>playful design</i>.</p>
-			<h1 id="gettouch">Get In Touch</h1>
-			<p>Email: contact [at] choi.kim</p>
-			<footer>
-				<small>© <script>document.write(new Date().getFullYear())</script> choi.kim. All Rights Reserved.</small>
-			</footer>
-		</div>
-	</div>
-	<script src="app.js"></script>
+    <canvas id="sphere-canvas" class="sphere-canvas" aria-hidden="true"></canvas>
+
+    <!-- Curved inner-rug group labels & hand-drawn wavy white arrows -->
+    <svg id="group-outlines-svg" class="group-outlines-svg" aria-hidden="true"></svg>
+
+    <!-- Curved "click me" arc floating above William's head, linking to About Me -->
+    <a id="subject-click-arc" class="subject-click-arc" href="about.html" aria-label="About William Choi-Kim" data-ready="false">
+      <svg viewBox="0 0 220 92" aria-hidden="true">
+        <defs>
+          <path id="click-me-arc-path" d="M 32,76 A 84,84 0 0,1 188,76" />
+        </defs>
+        <text>
+          <textPath href="#click-me-arc-path" startOffset="50%" text-anchor="middle">click me</textPath>
+        </text>
+      </svg>
+    </a>
+
+    <!-- Cursor-adjacent rectangular project preview shown strictly on hover / focus -->
+    <figure id="hover-preview" class="hover-preview" aria-hidden="true" data-visible="false">
+      <div id="hover-preview-frame" class="hover-preview-frame">
+        <img id="hover-preview-img" src="" alt="" width="960" height="720">
+      </div>
+      <figcaption id="hover-preview-title" class="hover-preview-title"></figcaption>
+    </figure>
+
+    <!-- Seamless white veil during click-to-zoom transition -->
+    <div id="zoom-veil" class="zoom-veil" aria-hidden="true"></div>
+
+    <!-- Semantic keyboard & screen-reader navigation mirroring every tile -->
+    <nav class="sphere-nav" aria-label="Projects">
+      <ul id="project-nav-list" class="sphere-nav-list" role="list"></ul>
+    </nav>
+
+    <!-- Static graceful fallback shown only if WebGL2 is unavailable -->
+    <section id="fallback-grid" class="fallback-grid" aria-label="Project gallery" hidden>
+      <ul role="list"></ul>
+    </section>
+
+    <noscript>
+      <section class="fallback-grid" aria-label="Project gallery">
+        <ul role="list">
+          <li><a href="project.html?p=ep1#ep1"><img src="assets/projects/ep1.png" alt="EP1 OS" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=empire-vis#empire-vis"><img src="assets/projects/empire-vis.jpg" alt="Empire Music Visualizer" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=record#record"><img src="assets/projects/record.png" alt="Record." width="1200" height="900"></a></li>
+          <li><a href="project.html?p=pythagora#pythagora"><img src="assets/projects/pythagora.png" alt="Pythagora" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=snickerdoodle#snickerdoodle"><img src="assets/projects/snickerdoodle.png" alt="snickerdoodle" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=oswin#oswin"><img src="assets/projects/oswin.png" alt="Oswin" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=cycles#cycles"><img src="assets/projects/cycles.png" alt="Cycles" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=cbn2path#cbn2path"><img src="assets/projects/cbn2path.png" alt="CBN2Path" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=smilesdb#smilesdb"><img src="assets/projects/smilesdb.png" alt="SmilesDB" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=swoosh#swoosh"><img src="assets/projects/swoosh.jpg" alt="SWOOSH" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=hewwo-html#hewwo-html"><img src="assets/projects/hewwo-html.jpg" alt="Hewwo HTML" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=chitter#chitter"><img src="assets/projects/chitter.png" alt="Chitter" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=pookbook#pookbook"><img src="assets/projects/pookbook.png" alt="pookbook" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=hwalgi#hwalgi"><img src="assets/projects/hwalgi.jpg" alt="Hwalgi" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=empty-streets#empty-streets"><img src="assets/projects/empty-streets.png" alt="The Empty Streets" width="1200" height="900"></a></li>
+          <li><a href="project.html?p=passionfruit#passionfruit"><img src="assets/projects/passionfruit.png" alt="Passionfruit Magazine" width="1200" height="900"></a></li>
+        </ul>
+      </section>
+    </noscript>
+  </main>
+
+  <script type="module" src="js/sphere.js"></script>
 </body>
 </html>
