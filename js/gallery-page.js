@@ -98,7 +98,7 @@ function initGallery() {
       : ordered.filter((p) => p.group === activeGroup);
 
     gridEl.replaceChildren();
-    items.forEach((proj) => {
+    items.forEach((proj, idx) => {
       const li = document.createElement('li');
       li.className = 'gallery-item';
 
@@ -128,7 +128,7 @@ function initGallery() {
       img.className = 'gallery-thumb';
       img.src = proj.image;
       img.alt = proj.alt || proj.title;
-      img.loading = 'lazy';
+      img.loading = idx < 6 ? 'eager' : 'lazy';
       img.decoding = 'async';
       sq.appendChild(img);
 

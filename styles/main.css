@@ -918,17 +918,17 @@ a {
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 500;
-  font-size: clamp(18px, 4.7vw, 24px);
+  font-size: clamp(20px, 5.1vw, 26px);
   letter-spacing: 0.04em;
-  fill: rgba(255, 252, 246, 0.96);
-  filter: drop-shadow(0 1px 4px rgba(58, 12, 8, 0.45));
+  fill: rgba(255, 253, 248, 0.98);
+  filter: drop-shadow(0 1px 6px rgba(26, 14, 6, 0.72)) drop-shadow(0 0 2px rgba(26, 14, 6, 0.45));
   transition: fill 160ms ease, filter 160ms ease;
 }
 
 .mobile-gallery-svg a:hover .mobile-gallery-label,
 .mobile-gallery-svg a:focus-visible .mobile-gallery-label {
   fill: #ffffff;
-  filter: drop-shadow(0 2px 8px rgba(58, 12, 8, 0.65));
+  filter: drop-shadow(0 2px 10px rgba(26, 14, 6, 0.85));
 }
 
 /* ---------- Intermediary Squared-Grid Project Gallery (`projects.html`) ---------- */

@@ -2435,11 +2435,11 @@ function initFisheyeFloorGallery() {
 
     mobileGallerySvg.setAttribute('viewBox', `0 0 ${cssWidth} ${cssHeight}`);
     const cam = getActiveCamera();
-    // Curve smoothly right along the upper inner rim of the red circular rug (r = 7.65 inside r = 9.4)!
+    // Curve cleanly ABOVE the outer white rim of the red circular rug (r = 10.65 outside r = 9.4)!
     // Screen-UP world angle on portrait camera is 126 deg (2.1991 rad).
     const upRad = (126 * Math.PI) / 180;
-    const halfSpan = (58 * Math.PI) / 180;
-    const rugR = 6.75;
+    const halfSpan = (44 * Math.PI) / 180;
+    const rugR = 10.65;
     const pts = [];
     const steps = 16;
     for (let s = 0; s <= steps; s++) {
