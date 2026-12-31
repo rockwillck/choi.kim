@@ -17,6 +17,7 @@
 
 import {
   BLENDER_CAMERA,
+  PORTRAIT_BLENDER_CAMERA,
   PROJECTS,
   PROJECT_GROUPS,
   ROOM_PROPS,
@@ -455,11 +456,12 @@ uniform vec4 uSubjCrop;      // (uMin, vMin, uMax, vMax)
 uniform float uNumPoses;     // 4.0
 uniform float uPose;         // Active solid 3D Cycles pose (0..3, zero ghosting!)
 uniform vec2 uStepUvOffset;  // Physical foot-step slide + heel lift in room UV during shuffle
-uniform float uSubjScale;    // 1.0 on desktop; ~0.40 on mobile chibi mode
+uniform float uSubjScale;    // 1.0 on desktop; ~0.34 on mobile chibi mode
 uniform vec2 uSubjAnchorUv;  // Center anchor UV on rug (roams on mobile!)
 uniform float uSubjFlipX;    // +1.0 or -1.0 facing direction when scampering on mobile
 uniform float uSubjHop;      // Bouncy pitter-patter lift in UV space on mobile
 uniform float uSubjTilt;     // Playful side-to-side run waddle angle (radians) on mobile
+uniform float uRoomAspect;   // Active room texture aspect (16/9 desktop, 0.50 portrait)
 
 out vec4 outColor;
 
@@ -582,7 +584,8 @@ void main() {
 
   // ---- Mobile / Portrait Chibi Roaming Path (uSubjScale < 0.99) ----
   if (uSubjScale < 0.99) {
-    vec2 halfBound = vec2(0.19, 0.32) * uSubjScale + vec2(0.03, 0.04);
+    float aspectToSheetX = uRoomAspect / 1.777778;
+    vec2 halfBound = vec2(0.19 / max(0.2, aspectToSheetX), 0.32) * uSubjScale + vec2(0.05, 0.04);
     if (
       abs(baseUv.x - uSubjAnchorUv.x) > halfBound.x ||
       abs(baseUv.y - uSubjAnchorUv.y) > halfBound.y
@@ -593,7 +596,7 @@ void main() {
     vec2 poseCenter = vec2(0.4865, 0.5634);
     // 1) Mini cast shadow anchored on the red rug directly beneath chibi William's feet
     //    (filled continuously under his shoes so hopping upward reveals a seamless shadow!)
-    vec2 shRel = vec2((baseUv.x - uSubjAnchorUv.x) * uSubjFlipX, baseUv.y - uSubjAnchorUv.y) / uSubjScale;
+    vec2 shRel = vec2((baseUv.x - uSubjAnchorUv.x) * aspectToSheetX * uSubjFlipX, baseUv.y - uSubjAnchorUv.y) / uSubjScale;
     vec2 shRoomUv = poseCenter + shRel;
     float shadowA = 0.0;
     vec2 localRug;
@@ -608,9 +611,9 @@ void main() {
       shadowA = sh * rugMask * uSubjLoaded;
     }
 
-    // 2) Chibi William body with bouncy running hop & playful waddle tilt
+    // 2) Chibi William body with bouncy running hop & playful waddle tilt (aspect-corrected!)
     vec2 rel = vec2(baseUv.x - uSubjAnchorUv.x, baseUv.y - (uSubjAnchorUv.y - uSubjHop));
-    vec2 relPx = vec2(rel.x * 1.777778, rel.y);
+    vec2 relPx = vec2(rel.x * uRoomAspect, rel.y);
     float cs = cos(-uSubjTilt);
     float sn = sin(-uSubjTilt);
     vec2 rotPx = vec2(relPx.x * cs - relPx.y * sn, relPx.x * sn + relPx.y * cs);
@@ -1288,6 +1291,7 @@ function initFisheyeFloorGallery() {
     uSubjFlipX: gl.getUniformLocation(subjProg, 'uSubjFlipX'),
     uSubjHop: gl.getUniformLocation(subjProg, 'uSubjHop'),
     uSubjTilt: gl.getUniformLocation(subjProg, 'uSubjTilt'),
+    uRoomAspect: gl.getUniformLocation(subjProg, 'uRoomAspect'),
   };
 
   const objProg = createProgram(gl, FLOOR_OBJ_VS_SRC, FLOOR_OBJ_FS_SRC);
@@ -1332,38 +1336,86 @@ function initFisheyeFloorGallery() {
   let needsRender = true;
 
   // Load rendered red-carpet fisheye room image & matching Cycles inverse-depth map
+  // (plus dedicated 960x1920 portrait Cycles room with "choi. kim" corner walls for mobile)
   const roomTex = createSolidTexture(gl, 235, 229, 216);
   let roomLoaded = 0;
   let roomLoadedTarget = 0;
+  let desktopRoomRequested = false;
 
-  const roomImg = new Image();
-  roomImg.decoding = 'async';
-  roomImg.onload = () => {
-    uploadImageTexture(gl, roomTex, roomImg, anisoExt, maxAniso);
-    roomLoadedTarget = 1;
-    needsRender = true;
-  };
-  roomImg.src = ROOM_SCENE_CONFIG.imageSrc;
-
-  // Flat default inverse-depth (floor distance ~18) until real Cycles depth pass loads
   const depthTex = createSolidTexture(gl, 88, 88, 88);
   let depthLoaded = 0;
   let depthLoadedTarget = 0;
 
-  const depthImg = new Image();
-  depthImg.decoding = 'async';
-  depthImg.onload = () => {
-    gl.bindTexture(gl.TEXTURE_2D, depthTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, depthImg);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    depthLoadedTarget = 1;
-    needsRender = true;
-  };
-  depthImg.src = ROOM_SCENE_CONFIG.depthSrc;
+  const portraitRoomTex = createSolidTexture(gl, 235, 229, 216);
+  let portraitRoomLoaded = 0;
+  let portraitRoomLoadedTarget = 0;
+  let portraitRoomRequested = false;
+
+  const portraitDepthTex = createSolidTexture(gl, 88, 88, 88);
+  let portraitDepthLoaded = 0;
+  let portraitDepthLoadedTarget = 0;
+
+  function ensureDesktopRoomLoaded() {
+    if (desktopRoomRequested) return;
+    desktopRoomRequested = true;
+    const roomImg = new Image();
+    roomImg.decoding = 'async';
+    roomImg.onload = () => {
+      uploadImageTexture(gl, roomTex, roomImg, anisoExt, maxAniso);
+      roomLoadedTarget = 1;
+      needsRender = true;
+    };
+    roomImg.src = ROOM_SCENE_CONFIG.imageSrc;
+
+    const depthImg = new Image();
+    depthImg.decoding = 'async';
+    depthImg.onload = () => {
+      gl.bindTexture(gl.TEXTURE_2D, depthTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, depthImg);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      depthLoadedTarget = 1;
+      needsRender = true;
+    };
+    depthImg.src = ROOM_SCENE_CONFIG.depthSrc;
+  }
+
+  function ensurePortraitRoomLoaded() {
+    if (portraitRoomRequested) return;
+    portraitRoomRequested = true;
+    const pRoomImg = new Image();
+    pRoomImg.decoding = 'async';
+    pRoomImg.onload = () => {
+      uploadImageTexture(gl, portraitRoomTex, pRoomImg, anisoExt, maxAniso);
+      portraitRoomLoadedTarget = 1;
+      needsRender = true;
+    };
+    pRoomImg.src = ROOM_SCENE_CONFIG.portraitImageSrc;
+
+    const pDepthImg = new Image();
+    pDepthImg.decoding = 'async';
+    pDepthImg.onload = () => {
+      gl.bindTexture(gl.TEXTURE_2D, portraitDepthTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pDepthImg);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      portraitDepthLoadedTarget = 1;
+      needsRender = true;
+    };
+    pDepthImg.src = ROOM_SCENE_CONFIG.portraitDepthSrc;
+  }
+
+  if (layout.isPortrait) {
+    ensurePortraitRoomLoaded();
+  } else {
+    ensureDesktopRoomLoaded();
+  }
 
   // Load Layer 2 (William transparent RGBA cutout + NEAREST-filtered crisp 1920x1080 inverse-depth)
   const subjTex = gl.createTexture();
@@ -1617,10 +1669,19 @@ function initFisheyeFloorGallery() {
   let camShiftX = 0;
   let camShiftY = 0;
 
+  function getActiveCamera() {
+    return layout.camera || (layout.isPortrait ? PORTRAIT_BLENDER_CAMERA : BLENDER_CAMERA);
+  }
+
+  function getActiveSceneAspect() {
+    return layout.sceneAspect || (layout.isPortrait ? ROOM_SCENE_CONFIG.portraitSceneAspect : ROOM_SCENE_CONFIG.sceneAspect);
+  }
+
   function getLiveCamPos(sx = camShiftX, sy = camShiftY) {
-    const loc = BLENDER_CAMERA.loc;
-    const r = BLENDER_CAMERA.right;
-    const u = BLENDER_CAMERA.up;
+    const cam = getActiveCamera();
+    const loc = cam.loc;
+    const r = cam.right;
+    const u = cam.up;
     return [
       loc[0] + r[0] * sx + u[0] * sy,
       loc[1] + r[1] * sx + u[1] * sy,
@@ -1667,6 +1728,11 @@ function initFisheyeFloorGallery() {
     gl.viewport(0, 0, bufW, bufH);
 
     layout = buildFloorObjectsLayout(resolvedProjects, aspect, ROOM_SCENE_CONFIG, BLENDER_CAMERA);
+    if (layout.isPortrait) {
+      ensurePortraitRoomLoaded();
+    } else {
+      ensureDesktopRoomLoaded();
+    }
     for (let i = 0; i < tileEntries.length; i++) {
       tileEntries[i].tile = layout.tiles[i];
     }
@@ -1691,9 +1757,10 @@ function initFisheyeFloorGallery() {
   }
 
   function computeFullTileZoom(tile) {
+    const cam = getActiveCamera();
     const angHalf = tile.halfSize / Math.max(10, tile.restDist);
-    const mmHalf = BLENDER_CAMERA.fisheyeLens * angHalf;
-    const ndcHalfY = mmHalf / (BLENDER_CAMERA.sensorHalfH * layout.scaleY);
+    const mmHalf = cam.fisheyeLens * angHalf;
+    const ndcHalfY = mmHalf / (cam.sensorHalfH * layout.scaleY);
     return clamp(1.36 / Math.max(0.035, ndcHalfY), 8.5, 21.0);
   }
 
@@ -1827,7 +1894,7 @@ function initFisheyeFloorGallery() {
       liveCam,
       layout.scaleX,
       layout.scaleY,
-      BLENDER_CAMERA
+      getActiveCamera()
     );
     const endZoom = computeFullTileZoom(entry.tile);
 
@@ -1994,7 +2061,7 @@ function initFisheyeFloorGallery() {
     const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
 
-    const rayDir = unprojectNdcToRoomRay(ndcX, ndcY, layout.scaleX, layout.scaleY, BLENDER_CAMERA);
+    const rayDir = unprojectNdcToRoomRay(ndcX, ndcY, layout.scaleX, layout.scaleY, getActiveCamera());
     if (!rayDir) return -1;
 
     const camPos = getLiveCamPos();
@@ -2078,11 +2145,12 @@ function initFisheyeFloorGallery() {
   let aboutNavigating = false;
 
   // Cute mobile/portrait chibi roaming state: mini William scampers around the red rug weaving between icons!
-  const CHIBI_SCALE = 0.42;
-  let chibiUvX = 0.4865;
-  let chibiUvY = 0.5634;
-  let chibiTargetU = 0.4865;
-  let chibiTargetV = 0.5634;
+  const CHIBI_SCALE = 0.34;
+  const PORTRAIT_RUG = ROOM_SCENE_CONFIG.portraitRugUv || { cx: 0.5253, cy: 0.6225, rx: 0.215, ry: 0.095 };
+  let chibiUvX = PORTRAIT_RUG.cx;
+  let chibiUvY = PORTRAIT_RUG.cy;
+  let chibiTargetU = PORTRAIT_RUG.cx;
+  let chibiTargetV = PORTRAIT_RUG.cy;
   let chibiVelU = 0;
   let chibiVelV = 0;
   let chibiFlipX = 1.0;
@@ -2095,9 +2163,10 @@ function initFisheyeFloorGallery() {
 
   function getTileRoomUvs() {
     const out = [];
+    const cam = getActiveCamera();
     for (let i = 0; i < tileEntries.length; i++) {
       const t = tileEntries[i].tile;
-      const [nx, ny] = projectRoomPointToNdc(t.pos, BLENDER_CAMERA.loc, layout.scaleX, layout.scaleY, BLENDER_CAMERA);
+      const [nx, ny] = projectRoomPointToNdc(t.pos, cam.loc, layout.scaleX, layout.scaleY, cam);
       const u = 0.5 + nx * layout.scaleX * 0.5;
       const v = 0.5 - ny * layout.scaleY * 0.5;
       out.push([u, v]);
@@ -2107,35 +2176,34 @@ function initFisheyeFloorGallery() {
 
   function pickChibiWaypoint() {
     const tileUvs = getTileRoomUvs();
-    // Sample candidate points inside the visible red circular rug (r <= 7.8 around rug center)
-    // and prefer open rug spots far from current position and clear of every icon!
-    let bestU = 0.4865;
-    let bestV = 0.5634;
+    const aspectK = getActiveSceneAspect();
+    // Sample candidate points inside the visible red circular rug and prefer open spots clear of icons!
+    let bestU = PORTRAIT_RUG.cx;
+    let bestV = PORTRAIT_RUG.cy;
     let bestScore = -1e9;
 
-    const maxVisU = Math.min(0.145, layout.scaleX * 0.40);
-    const maxVisV = Math.min(0.24, layout.scaleY * 0.38);
+    const maxVisU = Math.min(PORTRAIT_RUG.rx, layout.scaleX * 0.42);
+    const maxVisV = Math.min(PORTRAIT_RUG.ry, layout.scaleY * 0.42);
 
     for (let k = 0; k < 28; k++) {
       const a = Math.random() * Math.PI * 2;
       const rad = Math.sqrt(Math.random());
-      const u = 0.492 + Math.cos(a) * rad * maxVisU;
-      const v = 0.585 + Math.sin(a) * rad * maxVisV;
-      // Keep inside circular red rug bounds
-      const ru = (u - 0.492) / 0.145;
-      const rv = (v - 0.585) / 0.245;
+      const u = PORTRAIT_RUG.cx + Math.cos(a) * rad * maxVisU;
+      const v = PORTRAIT_RUG.cy + Math.sin(a) * rad * maxVisV;
+      const ru = (u - PORTRAIT_RUG.cx) / PORTRAIT_RUG.rx;
+      const rv = (v - PORTRAIT_RUG.cy) / PORTRAIT_RUG.ry;
       if (ru * ru + rv * rv > 0.92) continue;
 
       let minIconD = 99;
       for (let i = 0; i < tileUvs.length; i++) {
-        const du = (u - tileUvs[i][0]) * ROOM_SCENE_CONFIG.sceneAspect;
+        const du = (u - tileUvs[i][0]) * aspectK;
         const dv = v - tileUvs[i][1];
         const d = Math.hypot(du, dv);
         if (d < minIconD) minIconD = d;
       }
-      const travelD = Math.hypot((u - chibiUvX) * ROOM_SCENE_CONFIG.sceneAspect, v - chibiUvY);
-      if (travelD < 0.08) continue;
-      const score = Math.min(minIconD, 0.16) * 3.0 + Math.min(travelD, 0.26) * 0.8 + Math.random() * 0.04;
+      const travelD = Math.hypot((u - chibiUvX) * aspectK, v - chibiUvY);
+      if (travelD < 0.045) continue;
+      const score = Math.min(minIconD, 0.14) * 3.0 + Math.min(travelD, 0.18) * 0.8 + Math.random() * 0.03;
       if (score > bestScore) {
         bestScore = score;
         bestU = u;
@@ -2209,7 +2277,7 @@ function initFisheyeFloorGallery() {
       const screenNdcY = camAnchorY + (imgNdcY / layout.scaleY - camCenterY) * camZoom;
       const px = (screenNdcX * 0.5 + 0.5) * cssWidth;
       const py = (0.5 - screenNdcY * 0.5) * cssHeight;
-      const arcW = clamp(sceneUnit * 0.125, 92, 128);
+      const arcW = clamp(sceneUnit * 0.105, 76, 108);
       // If a hovered/lifted tile is directly overlapping "click me", hide "click me" cleanly
       if (activeIdx >= 0 && tileEntries[activeIdx]?.hoverAmt > 0.15) {
         const at = tileEntries[activeIdx].tile;
@@ -2451,7 +2519,7 @@ function initFisheyeFloorGallery() {
       const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
       const u = 0.5 + ndcX * layout.scaleX * 0.5;
       const v = 0.5 - ndcY * layout.scaleY * 0.5;
-      return inEllipse([u, v], chibiUvX, chibiUvY - chibiHop, 0.055, 0.095);
+      return inEllipse([u, v], chibiUvX, chibiUvY - chibiHop, 0.11, 0.065);
     }
     const c = SUBJ_POSE_CENTROIDS[subjActivePose] || SUBJ_POSE_CENTROIDS[0];
     const uvHead = screenClientToRoomUvAtDist(clientX, clientY, 10.2);
@@ -2906,6 +2974,18 @@ function initFisheyeFloorGallery() {
     } else {
       depthLoaded = depthLoadedTarget;
     }
+    if (Math.abs(portraitRoomLoadedTarget - portraitRoomLoaded) > 1e-3) {
+      portraitRoomLoaded += (portraitRoomLoadedTarget - portraitRoomLoaded) * fadeSmooth;
+      animating = true;
+    } else {
+      portraitRoomLoaded = portraitRoomLoadedTarget;
+    }
+    if (Math.abs(portraitDepthLoadedTarget - portraitDepthLoaded) > 1e-3) {
+      portraitDepthLoaded += (portraitDepthLoadedTarget - portraitDepthLoaded) * fadeSmooth;
+      animating = true;
+    } else {
+      portraitDepthLoaded = portraitDepthLoadedTarget;
+    }
     if (Math.abs(subjLoadedTarget - subjLoaded) > 1e-3) {
       subjLoaded += (subjLoadedTarget - subjLoaded) * fadeSmooth;
       animating = true;
@@ -3032,8 +3112,8 @@ function initFisheyeFloorGallery() {
       if (layout.isPortrait && !zoomState && !aboutNavigating && subjLoadedTarget > 0.5) {
         if (!chibiInitialized) {
           chibiInitialized = true;
-          chibiUvX = 0.492;
-          chibiUvY = 0.58;
+          chibiUvX = PORTRAIT_RUG.cx;
+          chibiUvY = PORTRAIT_RUG.cy;
           pickChibiWaypoint();
         }
         animating = true;
@@ -3048,12 +3128,12 @@ function initFisheyeFloorGallery() {
             pickChibiWaypoint();
           }
         } else {
-          const aspectK = ROOM_SCENE_CONFIG.sceneAspect;
+          const aspectK = getActiveSceneAspect();
           let dirU = (chibiTargetU - chibiUvX) * aspectK;
           let dirV = chibiTargetV - chibiUvY;
           const distToTarget = Math.hypot(dirU, dirV);
 
-          if (distToTarget < 0.024) {
+          if (distToTarget < 0.016) {
             chibiPauseTimer = 0.65 + Math.random() * 1.1;
             subjActivePose = 0;
           } else {
@@ -3064,7 +3144,7 @@ function initFisheyeFloorGallery() {
             const tileUvs = getTileRoomUvs();
             let repelU = 0;
             let repelV = 0;
-            const avoidR = 0.115;
+            const avoidR = 0.085;
             for (let i = 0; i < tileUvs.length; i++) {
               const ou = (chibiUvX - tileUvs[i][0]) * aspectK;
               const ov = chibiUvY - tileUvs[i][1];
@@ -3082,7 +3162,7 @@ function initFisheyeFloorGallery() {
             steerU /= sLen;
             steerV /= sLen;
 
-            const speed = 0.125;
+            const speed = 0.072;
             const velSmooth = 1 - Math.exp(-8.5 * dt);
             chibiVelU += ((steerU * speed) / aspectK - chibiVelU) * velSmooth;
             chibiVelV += (steerV * speed - chibiVelV) * velSmooth;
@@ -3091,19 +3171,19 @@ function initFisheyeFloorGallery() {
             chibiUvY += chibiVelV * dt;
 
             // Keep gently inside the visible red circular rug
-            const ru = (chibiUvX - 0.492) / 0.15;
-            const rv = (chibiUvY - 0.585) / 0.255;
+            const ru = (chibiUvX - PORTRAIT_RUG.cx) / PORTRAIT_RUG.rx;
+            const rv = (chibiUvY - PORTRAIT_RUG.cy) / PORTRAIT_RUG.ry;
             const rLen = Math.hypot(ru, rv);
             if (rLen > 1.0) {
-              chibiUvX = 0.492 + (ru / rLen) * 0.15;
-              chibiUvY = 0.585 + (rv / rLen) * 0.255;
+              chibiUvX = PORTRAIT_RUG.cx + (ru / rLen) * PORTRAIT_RUG.rx;
+              chibiUvY = PORTRAIT_RUG.cy + (rv / rLen) * PORTRAIT_RUG.ry;
             }
 
-            if (Math.abs(chibiVelU) > 0.008) {
+            if (Math.abs(chibiVelU) > 0.006) {
               chibiFlipX = chibiVelU < 0 ? -1.0 : 1.0;
             }
             chibiRunPhase += dt * 16.5;
-            chibiHop = Math.abs(Math.sin(chibiRunPhase)) * 0.0115;
+            chibiHop = Math.abs(Math.sin(chibiRunPhase)) * 0.0072;
             chibiTilt = Math.sin(chibiRunPhase) * 0.085;
             chibiPoseTimer += dt;
             if (chibiPoseTimer >= 0.16) {
@@ -3261,94 +3341,102 @@ function initFisheyeFloorGallery() {
     syncClickMeArc();
     syncGroupOutlines(liveCamPos);
 
+    const activeCam = getActiveCamera();
+    const activeAspect = getActiveSceneAspect();
+    const activeRoomTex = layout.isPortrait ? portraitRoomTex : roomTex;
+    const activeDepthTex = layout.isPortrait ? portraitDepthTex : depthTex;
+    const activeRoomLoaded = layout.isPortrait ? portraitRoomLoaded : roomLoaded;
+    const activeDepthLoaded = layout.isPortrait ? portraitDepthLoaded : depthLoaded;
+
     // ---- PASS 1: Exact Depth-Locked 3D Parallax Fisheye Room (Zero UV Distortion!) ----
     gl.disable(gl.BLEND);
     gl.useProgram(roomProg);
     gl.bindVertexArray(roomVao);
 
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, roomTex);
+    gl.bindTexture(gl.TEXTURE_2D, activeRoomTex);
     gl.uniform1i(roomUniforms.uRoomTex, 0);
 
     gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, depthTex);
+    gl.bindTexture(gl.TEXTURE_2D, activeDepthTex);
     gl.uniform1i(roomUniforms.uDepthTex, 1);
 
     gl.uniform2f(roomUniforms.uCoverScale, layout.scaleX, layout.scaleY);
     gl.uniform2f(roomUniforms.uCamCenter, camCenterX, camCenterY);
     gl.uniform2f(roomUniforms.uCamAnchor, camAnchorX, camAnchorY);
     gl.uniform1f(roomUniforms.uCamZoom, camZoom);
-    gl.uniform1f(roomUniforms.uRoomLoaded, roomLoaded);
-    gl.uniform1f(roomUniforms.uDepthLoaded, depthLoaded);
+    gl.uniform1f(roomUniforms.uRoomLoaded, activeRoomLoaded);
+    gl.uniform1f(roomUniforms.uDepthLoaded, activeDepthLoaded);
     gl.uniform2f(roomUniforms.uCamShift, camShiftX, camShiftY);
-    gl.uniform1f(roomUniforms.uFisheyeLens, BLENDER_CAMERA.fisheyeLens);
-    gl.uniform2f(roomUniforms.uSensorHalf, BLENDER_CAMERA.sensorHalfW, BLENDER_CAMERA.sensorHalfH);
+    gl.uniform1f(roomUniforms.uFisheyeLens, activeCam.fisheyeLens);
+    gl.uniform2f(roomUniforms.uSensorHalf, activeCam.sensorHalfW, activeCam.sensorHalfH);
     gl.uniform1f(roomUniforms.uInvDepthMax, ROOM_SCENE_CONFIG.invDepthMax);
-    gl.uniform1f(roomUniforms.uDeskLampGlow, deskLampGlow);
-    gl.uniform1f(roomUniforms.uDresserLampGlow, dresserLampGlow);
-    gl.uniform1f(roomUniforms.uNightLampGlow, nightLampGlow);
-    gl.uniform1f(roomUniforms.uLaptopGlow, laptopGlow);
+    gl.uniform1f(roomUniforms.uDeskLampGlow, layout.isPortrait ? 0.0 : deskLampGlow);
+    gl.uniform1f(roomUniforms.uDresserLampGlow, layout.isPortrait ? 0.0 : dresserLampGlow);
+    gl.uniform1f(roomUniforms.uNightLampGlow, layout.isPortrait ? 0.0 : nightLampGlow);
+    gl.uniform1f(roomUniforms.uLaptopGlow, layout.isPortrait ? 0.0 : laptopGlow);
     gl.uniform4fv(roomUniforms.uWallHighlight, wallHighlightSpot);
-    gl.uniform1f(roomUniforms.uWallHighlightAmt, wallHighlightAmt);
+    gl.uniform1f(roomUniforms.uWallHighlightAmt, layout.isPortrait ? 0.0 : wallHighlightAmt);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // ---- PASS 2: 4 Real 3D-Animated Blender Plants (Cycles 6-Frame Leaf Rustle!) ----
+    // ---- PASS 2 & 3: Desktop Real 3D-Animated Plants & Jumping Floor Books ----
     gl.enable(gl.BLEND);
-    gl.useProgram(plantAnimProg);
-    gl.bindVertexArray(roomVao);
-    gl.uniform2f(plantAnimUniforms.uCoverScale, layout.scaleX, layout.scaleY);
-    gl.uniform2f(plantAnimUniforms.uCamCenter, camCenterX, camCenterY);
-    gl.uniform2f(plantAnimUniforms.uCamAnchor, camAnchorX, camAnchorY);
-    gl.uniform1f(plantAnimUniforms.uCamZoom, camZoom);
-    gl.uniform1f(plantAnimUniforms.uDepthLoaded, depthLoaded);
-    gl.uniform2f(plantAnimUniforms.uCamShift, camShiftX, camShiftY);
-    gl.uniform1f(plantAnimUniforms.uFisheyeLens, BLENDER_CAMERA.fisheyeLens);
-    gl.uniform2f(plantAnimUniforms.uSensorHalf, BLENDER_CAMERA.sensorHalfW, BLENDER_CAMERA.sensorHalfH);
-    gl.uniform1i(plantAnimUniforms.uPlantTex, 0);
+    if (!layout.isPortrait) {
+      gl.useProgram(plantAnimProg);
+      gl.bindVertexArray(roomVao);
+      gl.uniform2f(plantAnimUniforms.uCoverScale, layout.scaleX, layout.scaleY);
+      gl.uniform2f(plantAnimUniforms.uCamCenter, camCenterX, camCenterY);
+      gl.uniform2f(plantAnimUniforms.uCamAnchor, camAnchorX, camAnchorY);
+      gl.uniform1f(plantAnimUniforms.uCamZoom, camZoom);
+      gl.uniform1f(plantAnimUniforms.uDepthLoaded, depthLoaded);
+      gl.uniform2f(plantAnimUniforms.uCamShift, camShiftX, camShiftY);
+      gl.uniform1f(plantAnimUniforms.uFisheyeLens, BLENDER_CAMERA.fisheyeLens);
+      gl.uniform2f(plantAnimUniforms.uSensorHalf, BLENDER_CAMERA.sensorHalfW, BLENDER_CAMERA.sensorHalfH);
+      gl.uniform1i(plantAnimUniforms.uPlantTex, 0);
 
-    for (let i = 0; i < plantEntries.length; i++) {
-      const p = plantEntries[i];
-      if (p.loaded < 0.005) continue;
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, p.tex);
-      gl.uniform1f(plantAnimUniforms.uPlantLoaded, p.loaded);
-      gl.uniform4fv(plantAnimUniforms.uPlantCrop, p.cropUv);
-      gl.uniform1f(plantAnimUniforms.uPlantDist, p.avgDist);
-      gl.uniform1f(plantAnimUniforms.uFrameA, p.frameA);
-      gl.uniform1f(plantAnimUniforms.uFrameB, p.frameB);
-      gl.uniform1f(plantAnimUniforms.uFrameMix, p.frameMix);
-      gl.uniform1f(plantAnimUniforms.uNumFrames, p.frames);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    }
+      for (let i = 0; i < plantEntries.length; i++) {
+        const p = plantEntries[i];
+        if (p.loaded < 0.005) continue;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, p.tex);
+        gl.uniform1f(plantAnimUniforms.uPlantLoaded, p.loaded);
+        gl.uniform4fv(plantAnimUniforms.uPlantCrop, p.cropUv);
+        gl.uniform1f(plantAnimUniforms.uPlantDist, p.avgDist);
+        gl.uniform1f(plantAnimUniforms.uFrameA, p.frameA);
+        gl.uniform1f(plantAnimUniforms.uFrameB, p.frameB);
+        gl.uniform1f(plantAnimUniforms.uFrameMix, p.frameMix);
+        gl.uniform1f(plantAnimUniforms.uNumFrames, p.frames);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
 
-    // ---- PASS 3: 3 Individually Jumping Floor Books (Bottom -> Middle -> Top!) ----
-    gl.useProgram(booksProg);
-    gl.bindVertexArray(roomVao);
-    gl.uniform2f(booksUniforms.uCoverScale, layout.scaleX, layout.scaleY);
-    gl.uniform2f(booksUniforms.uCamCenter, camCenterX, camCenterY);
-    gl.uniform2f(booksUniforms.uCamAnchor, camAnchorX, camAnchorY);
-    gl.uniform1f(booksUniforms.uCamZoom, camZoom);
-    gl.uniform1f(booksUniforms.uDepthLoaded, depthLoaded);
-    gl.uniform2f(booksUniforms.uCamShift, camShiftX, camShiftY);
-    gl.uniform1f(booksUniforms.uFisheyeLens, BLENDER_CAMERA.fisheyeLens);
-    gl.uniform2f(booksUniforms.uSensorHalf, BLENDER_CAMERA.sensorHalfW, BLENDER_CAMERA.sensorHalfH);
-    gl.uniform1i(booksUniforms.uBooksTex, 0);
+      gl.useProgram(booksProg);
+      gl.bindVertexArray(roomVao);
+      gl.uniform2f(booksUniforms.uCoverScale, layout.scaleX, layout.scaleY);
+      gl.uniform2f(booksUniforms.uCamCenter, camCenterX, camCenterY);
+      gl.uniform2f(booksUniforms.uCamAnchor, camAnchorX, camAnchorY);
+      gl.uniform1f(booksUniforms.uCamZoom, camZoom);
+      gl.uniform1f(booksUniforms.uDepthLoaded, depthLoaded);
+      gl.uniform2f(booksUniforms.uCamShift, camShiftX, camShiftY);
+      gl.uniform1f(booksUniforms.uFisheyeLens, BLENDER_CAMERA.fisheyeLens);
+      gl.uniform2f(booksUniforms.uSensorHalf, BLENDER_CAMERA.sensorHalfW, BLENDER_CAMERA.sensorHalfH);
+      gl.uniform1i(booksUniforms.uBooksTex, 0);
 
-    for (let i = 0; i < bookEntries.length; i++) {
-      const b = bookEntries[i];
-      if (b.loaded < 0.005) continue;
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, b.tex);
-      gl.uniform1f(booksUniforms.uBooksLoaded, b.loaded);
-      gl.uniform4fv(booksUniforms.uBooksCrop, b.cropUv);
-      gl.uniform2f(booksUniforms.uBooksCenter, b.cx, b.cy);
-      gl.uniform1f(booksUniforms.uBooksDist, b.avgDist);
-      gl.uniform2fv(booksUniforms.uHopVec, b.hopVec);
-      gl.uniform1f(booksUniforms.uHopScale, b.hopScale);
-      gl.uniform1f(booksUniforms.uBookHop, b.hop);
-      gl.uniform1f(booksUniforms.uBookTilt, b.tilt);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      for (let i = 0; i < bookEntries.length; i++) {
+        const b = bookEntries[i];
+        if (b.loaded < 0.005) continue;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, b.tex);
+        gl.uniform1f(booksUniforms.uBooksLoaded, b.loaded);
+        gl.uniform4fv(booksUniforms.uBooksCrop, b.cropUv);
+        gl.uniform2f(booksUniforms.uBooksCenter, b.cx, b.cy);
+        gl.uniform1f(booksUniforms.uBooksDist, b.avgDist);
+        gl.uniform2fv(booksUniforms.uHopVec, b.hopVec);
+        gl.uniform1f(booksUniforms.uHopScale, b.hopScale);
+        gl.uniform1f(booksUniforms.uBookHop, b.hop);
+        gl.uniform1f(booksUniforms.uBookTilt, b.tilt);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
     }
 
     function drawSubjectPass() {
@@ -3371,8 +3459,8 @@ function initFisheyeFloorGallery() {
       gl.uniform1f(subjUniforms.uSubjLoaded, subjLoaded);
       gl.uniform1f(subjUniforms.uSubjDepthLoaded, subjDepthLoaded);
       gl.uniform2f(subjUniforms.uCamShift, camShiftX, camShiftY);
-      gl.uniform1f(subjUniforms.uFisheyeLens, BLENDER_CAMERA.fisheyeLens);
-      gl.uniform2f(subjUniforms.uSensorHalf, BLENDER_CAMERA.sensorHalfW, BLENDER_CAMERA.sensorHalfH);
+      gl.uniform1f(subjUniforms.uFisheyeLens, activeCam.fisheyeLens);
+      gl.uniform2f(subjUniforms.uSensorHalf, activeCam.sensorHalfW, activeCam.sensorHalfH);
       gl.uniform1f(subjUniforms.uInvDepthMax, ROOM_SCENE_CONFIG.invDepthMax);
       gl.uniform4fv(subjUniforms.uSubjCrop, ROOM_SCENE_CONFIG.subjectCropUv);
       gl.uniform1f(subjUniforms.uNumPoses, SUBJ_POSE_COUNT);
@@ -3383,6 +3471,7 @@ function initFisheyeFloorGallery() {
       gl.uniform1f(subjUniforms.uSubjFlipX, layout.isPortrait ? chibiFlipX : 1.0);
       gl.uniform1f(subjUniforms.uSubjHop, layout.isPortrait ? chibiHop : 0.0);
       gl.uniform1f(subjUniforms.uSubjTilt, layout.isPortrait ? chibiTilt : 0.0);
+      gl.uniform1f(subjUniforms.uRoomAspect, activeAspect);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
@@ -3393,12 +3482,12 @@ function initFisheyeFloorGallery() {
       gl.bindVertexArray(objMesh.vao);
 
       gl.uniform3fv(objUniforms.uCamPos, liveCamPos);
-      gl.uniform3fv(objUniforms.uCamRight, BLENDER_CAMERA.right);
-      gl.uniform3fv(objUniforms.uCamUp, BLENDER_CAMERA.up);
-      gl.uniform3fv(objUniforms.uCamForward, BLENDER_CAMERA.forward);
+      gl.uniform3fv(objUniforms.uCamRight, activeCam.right);
+      gl.uniform3fv(objUniforms.uCamUp, activeCam.up);
+      gl.uniform3fv(objUniforms.uCamForward, activeCam.forward);
       gl.uniform2f(objUniforms.uCoverScale, layout.scaleX, layout.scaleY);
-      gl.uniform1f(objUniforms.uFisheyeLens, BLENDER_CAMERA.fisheyeLens);
-      gl.uniform2f(objUniforms.uSensorHalf, BLENDER_CAMERA.sensorHalfW, BLENDER_CAMERA.sensorHalfH);
+      gl.uniform1f(objUniforms.uFisheyeLens, activeCam.fisheyeLens);
+      gl.uniform2f(objUniforms.uSensorHalf, activeCam.sensorHalfW, activeCam.sensorHalfH);
       gl.uniform2f(objUniforms.uCamCenter, camCenterX, camCenterY);
       gl.uniform2f(objUniforms.uCamAnchor, camAnchorX, camAnchorY);
       gl.uniform1f(objUniforms.uCamZoom, camZoom);

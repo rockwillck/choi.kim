@@ -20,9 +20,25 @@ export const BLENDER_CAMERA = {
   sensorHalfH: 10.125, // mm (20.25mm vertical sensor height at 1920x1080)
 };
 
+export const PORTRAIT_BLENDER_CAMERA = {
+  // Exact world-space transform for the dedicated 960x1920 portrait Cycles render
+  // showing the entire room + sunlit corner walls ("choi." left wall, "kim" right wall)
+  loc: [4.0, -6.9, 21.6],
+  right: [0.809017, 0.58778524, 0.0],
+  up: [-0.44360718, 0.61057287, 0.65605903],
+  forward: [-0.38562185, 0.53076291, -0.7547096],
+  fisheyeLens: 12.4, // mm
+  sensorHalfW: 9.0, // mm (18mm horizontal sensor width at 960x1920)
+  sensorHalfH: 18.0, // mm (36mm VERTICAL sensor height)
+};
+
 export const ROOM_SCENE_CONFIG = {
   imageSrc: 'assets/scene/fisheye-room-bg.jpg',
   depthSrc: 'assets/scene/fisheye-depth-bg.png',
+  portraitImageSrc: 'assets/scene/fisheye-portrait-bg.jpg',
+  portraitDepthSrc: 'assets/scene/fisheye-portrait-depth.png',
+  portraitSceneAspect: 960 / 1920,
+  portraitRugUv: { cx: 0.5253, cy: 0.6225, rx: 0.215, ry: 0.095 },
   subjectPosesSrc: 'assets/scene/fisheye-subject-poses.png',
   subjectPosesDepthSrc: 'assets/scene/fisheye-subject-poses-depth.png',
   subjectCropUv: [0.33, 0.28, 0.65, 0.84],
@@ -766,56 +782,68 @@ export function buildFloorObjectsLayout(projects, aspect, config = ROOM_SCENE_CO
   const isPortrait = aspect < 0.88;
   const isStandardDesktop = aspect >= 1.54 && aspect <= 1.86;
 
-  // Portrait/mobile layout: organic full-screen scatter ordered by importance from
-  // closest to the overhead camera (lower foreground red rug) to farthest (upper floorboards):
+  // Portrait/mobile layout using the dedicated 960x1920 Cycles room (full room + "choi. kim" corner walls):
+  // All 16 icons sit flat on the herringbone floor & red rug (y ∈ [-0.80, +0.16]) keeping the upper room,
+  // window, desk, bookshelf, plants, and "choi. kim" wall lettering 100% unobstructed, ordered by importance
+  // from closest to camera (bottom foreground) to farthest (upper floorboards):
   //   Tier 1 (closest):  ep1, snickerdoodle, oswin, cbn2path, smilesdb
   //   Tier 2 (middle):   cycles, pookbook, hewwo-html, pythagora, hwalgi, passionfruit
   //   Tier 3 (farthest): swoosh, record, empire-vis, chitter, empty-streets
   if (isPortrait) {
-    // [ndcX, ndcY, yawDeg, sizeMul]
+    const pCam = PORTRAIT_BLENDER_CAMERA;
+    const pAspect = config.portraitSceneAspect || 0.5;
+    const { scaleX: pScaleX, scaleY: pScaleY } = computeRoomCoverScale(aspect, {
+      ...config,
+      sceneAspect: pAspect,
+    });
+    let pBaseRight = vSub(pCam.right, vScale(normal, vDot(pCam.right, normal)));
+    pBaseRight = vNorm(pBaseRight);
+    const pBaseUp = vNorm(vCross(normal, pBaseRight));
+
+    // [ndcX, ndcY, yawDeg, sizeMul] in viewport NDC
     const mobileScatter = {
-      // Tier 1 — closest to camera (foreground red rug, largest & most prominent)
-      'ep1':           [-0.36, -0.78, -7, 1.07],
-      'snickerdoodle': [ 0.28, -0.78,  6, 1.07],
-      'oswin':         [-0.66, -0.46, -8, 1.06],
-      'cbn2path':      [ 0.68, -0.48,  7, 1.06],
-      'smilesdb':      [ 0.24, -0.22, -5, 1.05],
-      // Tier 2 — middle distance (mid rug & lower floorboards)
-      'pythagora':     [-0.68, -0.06,  8, 1.00],
-      'cycles':        [ 0.70, -0.10, -6, 1.00],
-      'pookbook':      [ 0.24,  0.16,  7, 1.00],
-      'hewwo-html':    [ 0.68,  0.24, -8, 1.00],
-      'hwalgi':        [-0.24,  0.42,  6, 0.99],
-      'passionfruit':  [ 0.24,  0.54, -7, 0.99],
-      // Tier 3 — farthest from camera (upper floorboards)
-      'record':        [-0.72,  0.48, -9, 0.94],
-      'swoosh':        [ 0.68,  0.56,  7, 0.94],
-      'empire-vis':    [-0.66,  0.80,  7, 0.93],
-      'chitter':       [-0.14,  0.76, -7, 0.93],
-      'empty-streets': [ 0.42,  0.82,  6, 0.93],
+      // Tier 1 — closest to camera (bottom foreground floorboards & lower rug edge)
+      'ep1':           [-0.48, -0.78, -7, 1.08],
+      'snickerdoodle': [ 0.24, -0.78,  6, 1.08],
+      'oswin':         [-0.68, -0.54, -8, 1.05],
+      'smilesdb':      [-0.08, -0.58, -5, 1.05],
+      'cbn2path':      [ 0.66, -0.54,  7, 1.05],
+      // Tier 2 — middle distance (mid floorboards & rug perimeter around roaming chibi William)
+      'pythagora':     [-0.68, -0.12,  8, 0.99],
+      'pookbook':      [-0.30, -0.36,  7, 0.99],
+      'hewwo-html':    [ 0.34, -0.34, -8, 0.98],
+      'cycles':        [ 0.68, -0.24, -6, 0.99],
+      'hwalgi':        [-0.28, -0.08,  6, 0.97],
+      'passionfruit':  [ 0.30, -0.08, -7, 0.97],
+      // Tier 3 — farthest from camera (upper floorboards below desk, plants & bookshelf)
+      'record':        [-0.70,  0.06, -9, 0.92],
+      'empire-vis':    [-0.40,  0.14,  7, 0.91],
+      'chitter':       [ 0.00,  0.16, -7, 0.91],
+      'swoosh':        [ 0.38,  0.14,  7, 0.91],
+      'empty-streets': [ 0.68,  0.02,  6, 0.91],
     };
 
-    const floorPlaneZ = 0.58;
-    const distSizeK = Math.min(0.055, Math.max(0.043, aspect * 0.102));
+    const floorPlaneZ = config.floorZ;
+    const distSizeK = Math.min(0.082, Math.max(0.062, 0.068 + (aspect - 0.45) * 0.035));
 
     const tiles = projects.map((project, index) => {
-      const slot = mobileScatter[project.slug] || [0, 0, 0, 1];
-      const ray = unprojectNdcToRoomRay(slot[0], slot[1], scaleX, scaleY, cam);
+      const slot = mobileScatter[project.slug] || [0, -0.25, 0, 1];
+      const ray = unprojectNdcToRoomRay(slot[0], slot[1], pScaleX, pScaleY, pCam);
       let pos = project.floorPos.slice();
       let halfSize = project.halfSize;
       if (ray && ray[2] < -0.05) {
-        const t = (floorPlaneZ - cam.loc[2]) / ray[2];
-        pos = [cam.loc[0] + ray[0] * t, cam.loc[1] + ray[1] * t, floorPlaneZ];
-        const dist = Math.hypot(pos[0] - cam.loc[0], pos[1] - cam.loc[1], pos[2] - cam.loc[2]);
-        halfSize = Math.max(0.92, Math.min(1.85, dist * distSizeK * (slot[3] || 1)));
+        const t = (floorPlaneZ - pCam.loc[2]) / ray[2];
+        pos = [pCam.loc[0] + ray[0] * t, pCam.loc[1] + ray[1] * t, floorPlaneZ];
+        const dist = Math.hypot(pos[0] - pCam.loc[0], pos[1] - pCam.loc[1], pos[2] - pCam.loc[2]);
+        halfSize = Math.max(1.25, Math.min(2.55, dist * distSizeK * (slot[3] || 1)));
       }
 
       const yaw = (slot[2] * Math.PI) / 180;
       const cy = Math.cos(yaw);
       const sy = Math.sin(yaw);
-      const rightAxis = vNorm(vAdd(vScale(baseRight, cy), vScale(baseUp, sy)));
+      const rightAxis = vNorm(vAdd(vScale(pBaseRight, cy), vScale(pBaseUp, sy)));
       const upAxis = vNorm(vCross(normal, rightAxis));
-      const [restNdcX, restNdcY, restDist] = projectRoomPointToNdc(pos, cam.loc, scaleX, scaleY, cam);
+      const [restNdcX, restNdcY, restDist] = projectRoomPointToNdc(pos, pCam.loc, pScaleX, pScaleY, pCam);
 
       return {
         index,
@@ -831,7 +859,7 @@ export function buildFloorObjectsLayout(projects, aspect, config = ROOM_SCENE_CO
       };
     });
 
-    return { tiles, scaleX, scaleY, isPortrait: true };
+    return { tiles, scaleX: pScaleX, scaleY: pScaleY, isPortrait: true, camera: pCam, sceneAspect: pAspect };
   }
 
   // Estimate tile visual half-size in NDC so relaxation guarantees zero corner clipping
@@ -956,5 +984,7 @@ export function buildFloorObjectsLayout(projects, aspect, config = ROOM_SCENE_CO
     scaleX,
     scaleY,
     isPortrait: false,
+    camera: cam,
+    sceneAspect: config.sceneAspect,
   };
 }
