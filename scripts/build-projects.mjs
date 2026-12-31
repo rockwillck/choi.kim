@@ -127,7 +127,7 @@ if (emitDist) {
     }
   };
 
-  for (const rootFile of ['index.html', 'project.html', 'about.html']) {
+  for (const rootFile of ['index.html', 'projects.html', 'project.html', 'about.html']) {
     if (fs.existsSync(path.join(rootDir, rootFile))) {
       fs.copyFileSync(path.join(rootDir, rootFile), path.join(distDir, rootFile));
     }

@@ -38,7 +38,7 @@ export const ROOM_SCENE_CONFIG = {
   portraitImageSrc: 'assets/scene/fisheye-portrait-bg.jpg',
   portraitDepthSrc: 'assets/scene/fisheye-portrait-depth.png',
   portraitSceneAspect: 960 / 1920,
-  portraitRugUv: { cx: 0.5253, cy: 0.6225, rx: 0.215, ry: 0.095 },
+  portraitRugUv: { cx: 0.5253, cy: 0.654, rx: 0.205, ry: 0.068 },
   subjectPosesSrc: 'assets/scene/fisheye-subject-poses.png',
   subjectPosesDepthSrc: 'assets/scene/fisheye-subject-poses-depth.png',
   subjectCropUv: [0.33, 0.28, 0.65, 0.84],
@@ -181,9 +181,9 @@ export const PORTRAIT_ROOM_PROPS = {
     {
       id: 'book1',
       src: 'assets/scene/fisheye-portrait-book1.png',
-      cropUv: [0.0426, 0.5903, 0.1873, 0.6654],
-      cx: 0.11494,
-      cy: 0.62787,
+      cropUv: [0.041667, 0.590104, 0.1875, 0.665625],
+      cx: 0.11458,
+      cy: 0.62786,
       rx: 0.0753,
       ry: 0.039,
       avgDist: 25.955,
@@ -195,9 +195,9 @@ export const PORTRAIT_ROOM_PROPS = {
     {
       id: 'book2',
       src: 'assets/scene/fisheye-portrait-book2.png',
-      cropUv: [0.047, 0.5892, 0.1824, 0.6642],
-      cx: 0.11475,
-      cy: 0.62667,
+      cropUv: [0.046875, 0.589063, 0.183333, 0.664583],
+      cx: 0.1151,
+      cy: 0.62682,
       rx: 0.0704,
       ry: 0.039,
       avgDist: 25.499,
@@ -209,9 +209,9 @@ export const PORTRAIT_ROOM_PROPS = {
     {
       id: 'book3',
       src: 'assets/scene/fisheye-portrait-book3.png',
-      cropUv: [0.0519, 0.5874, 0.1695, 0.6583],
-      cx: 0.1107,
-      cy: 0.62284,
+      cropUv: [0.051042, 0.586979, 0.169792, 0.658333],
+      cx: 0.11042,
+      cy: 0.62266,
       rx: 0.0611,
       ry: 0.0369,
       avgDist: 25.269,
@@ -226,9 +226,9 @@ export const PORTRAIT_ROOM_PROPS = {
     {
       id: 'plant_tl1',
       src: 'assets/scene/fisheye-portrait-plant_tl1.png',
-      cropUv: [0.1251, 0.2699, 0.5022, 0.4564],
-      cx: 0.31366,
-      cy: 0.36316,
+      cropUv: [0.125, 0.269531, 0.503125, 0.457031],
+      cx: 0.31406,
+      cy: 0.36328,
       rx: 0.17,
       ry: 0.084,
       avgDist: 38.072,
@@ -237,9 +237,9 @@ export const PORTRAIT_ROOM_PROPS = {
     {
       id: 'plant_tl2',
       src: 'assets/scene/fisheye-portrait-plant_tl2.png',
-      cropUv: [0.3521, 0.2739, 0.7056, 0.4412],
-      cx: 0.52884,
-      cy: 0.35753,
+      cropUv: [0.351562, 0.273438, 0.70625, 0.441406],
+      cx: 0.52891,
+      cy: 0.35742,
       rx: 0.16,
       ry: 0.076,
       avgDist: 37.726,
@@ -248,9 +248,9 @@ export const PORTRAIT_ROOM_PROPS = {
     {
       id: 'plant_lr',
       src: 'assets/scene/fisheye-portrait-plant_lr.png',
-      cropUv: [0.5984, 0.6522, 1.0, 0.9816],
-      cx: 0.79921,
-      cy: 0.81687,
+      cropUv: [0.5875, 0.641406, 1.0, 0.992188],
+      cx: 0.79375,
+      cy: 0.8168,
       rx: 0.18,
       ry: 0.148,
       avgDist: 21.512,
@@ -875,13 +875,8 @@ export function buildFloorObjectsLayout(projects, aspect, config = ROOM_SCENE_CO
   const isStandardDesktop = aspect >= 1.54 && aspect <= 1.86;
 
   // Portrait/mobile layout using the dedicated 960x1920 Cycles room (full room + "choi. kim" corner walls):
-  // All 16 projects form TWO concentric rings of curved arc-trapezoids (annular sectors) hugging the
-  // circular red rug (r = 9.4) flat on the herringbone floor:
-  //   - Inner Ring (8 sectors): r ∈ [9.80, 12.60]
-  //   - Outer Ring (8 sectors): r ∈ [13.10, 15.85]
-  // Ordered by importance from closest to camera (bottom foreground arcs) to farthest (upper arcs),
-  // with crisp floor gaps at 3 o'clock & 9 o'clock so zero tiles clip even on narrow 9:19.5 phones
-  // and the floor books, plants, desk, bookshelf, and "choi. kim" corner walls stay clear!
+  // Keep the sunlit room completely uncluttered on portrait — projects are accessed through the
+  // curved "Project Gallery →" link along the top arc of the red rug (opening `projects.html`).
   if (isPortrait) {
     const pCam = PORTRAIT_BLENDER_CAMERA;
     const pAspect = config.portraitSceneAspect || 0.5;
@@ -889,99 +884,7 @@ export function buildFloorObjectsLayout(projects, aspect, config = ROOM_SCENE_CO
       ...config,
       sceneAspect: pAspect,
     });
-    let pBaseRight = vSub(pCam.right, vScale(normal, vDot(pCam.right, normal)));
-    pBaseRight = vNorm(pBaseRight);
-    const pBaseUp = vNorm(vCross(normal, pBaseRight));
-
-    const DEG = Math.PI / 180;
-    // Screen-RIGHT world angle = 36 deg, Screen-UP = 126 deg, Screen-DOWN = -54 deg
-    // 8 sector centers symmetrically straddling the horizontal & vertical axes (gaps at 3 & 9 o'clock!):
-    //   Lower semicircle (closest to camera, left -> right): s0=-121.5, s1=-76.5, s2=-31.5, s3=+13.5
-    //   Upper semicircle (farther from camera, left -> right): s4=+193.5, s5=+148.5, s6=+103.5, s7=+58.5
-    // [ring (0=inner, 1=outer), centerDeg, spanDeg, isUpper]
-    const arcSlots = {
-      // Tier 1 (most important — bottom foreground arcs closest to camera!)
-      'ep1':           [0,  -76.5, 38.0, false],
-      'snickerdoodle': [0,  -31.5, 38.0, false],
-      'oswin':         [1,  -76.5, 38.5, false],
-      'cbn2path':      [1,  -31.5, 38.5, false],
-      'smilesdb':      [0,   13.5, 37.5, false],
-      // Tier 2 (middle — flanks & mid-upper inner ring)
-      'pythagora':     [0, -121.5, 37.5, false],
-      'cycles':        [1,   13.5, 37.5, false],
-      'pookbook':      [1, -115.5, 34.0, false], // Slightly trimmed right of the 3 jumping books at -138°!
-      'hewwo-html':    [0,   58.5, 37.5, true],
-      'hwalgi':        [0,  193.5, 37.5, true],
-      'passionfruit':  [0,  103.5, 38.0, true],
-      // Tier 3 (farthest — upper/back outer ring below plants & bookshelf)
-      'record':        [0,  148.5, 38.0, true],
-      'swoosh':        [1,   58.5, 37.5, true],
-      'chitter':       [1,  103.5, 38.5, true],
-      'empire-vis':    [1,  148.5, 38.5, true],
-      'empty-streets': [1,  193.5, 36.5, true],
-    };
-
-    const floorPlaneZ = config.floorZ;
-    const rings = [
-      { rInner: 9.75, rOuter: 12.35 },
-      { rInner: 12.80, rOuter: 15.30 },
-    ];
-
-    const tiles = projects.map((project, index) => {
-      const slot = arcSlots[project.slug] || [0, -76.5, 38.0, false];
-      const { rInner, rOuter } = rings[slot[0]];
-      const rMid = 0.5 * (rInner + rOuter);
-      const rDepth = rOuter - rInner;
-      const thMid = slot[1] * DEG;
-      const halfSpan = (slot[2] * 0.5) * DEG;
-      const isUpper = Boolean(slot[3]);
-
-      // Orient left-to-right visually in BOTH semicircles so favicons are never upside-down or mirrored!
-      // Upper semicircle: left is larger angle (thMid + halfSpan), right is smaller angle (thMid - halfSpan).
-      // Lower semicircle: left is smaller angle (thMid - halfSpan), right is larger angle (thMid + halfSpan).
-      const thetaLeft = isUpper ? thMid + halfSpan : thMid - halfSpan;
-      const thetaRight = isUpper ? thMid - halfSpan : thMid + halfSpan;
-      const flipV = isUpper ? 1.0 : -1.0;
-
-      // Isotropic arc aspect = arc length at mid-radius divided by radial depth
-      const arcChord = rMid * (halfSpan * 2.0);
-      const arcAspect = Math.max(1.15, arcChord / Math.max(0.5, rDepth));
-
-      const pos = [Math.cos(thMid) * rMid, Math.sin(thMid) * rMid, floorPlaneZ];
-      const halfSize = rDepth * 0.52;
-
-      // Local tangent right/up axes for smooth click-to-zoom morphing
-      const tanSign = isUpper ? -1.0 : 1.0;
-      const rightAxis = vNorm([-Math.sin(thMid) * tanSign, Math.cos(thMid) * tanSign, 0]);
-      const upAxis = vNorm(vCross(normal, rightAxis));
-      const [restNdcX, restNdcY, restDist] = projectRoomPointToNdc(pos, pCam.loc, pScaleX, pScaleY, pCam);
-
-      return {
-        index,
-        project,
-        pos,
-        rightAxis,
-        upAxis,
-        normal,
-        halfSize,
-        restNdcX,
-        restNdcY,
-        restDist,
-        arc: {
-          rInner,
-          rOuter,
-          rMid,
-          thMid,
-          halfSpan,
-          thetaLeft,
-          thetaRight,
-          flipV,
-          aspect: arcAspect,
-        },
-      };
-    });
-
-    return { tiles, scaleX: pScaleX, scaleY: pScaleY, isPortrait: true, camera: pCam, sceneAspect: pAspect };
+    return { tiles: [], scaleX: pScaleX, scaleY: pScaleY, isPortrait: true, camera: pCam, sceneAspect: pAspect };
   }
 
   // Estimate tile visual half-size in NDC so relaxation guarantees zero corner clipping

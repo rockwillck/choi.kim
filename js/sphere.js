@@ -1154,6 +1154,10 @@ function renderMonogramFaviconCanvas(project) {
 function initFisheyeFloorGallery() {
   const canvas = document.getElementById('sphere-canvas');
   const groupOutlinesSvg = document.getElementById('group-outlines-svg');
+  const mobileGallerySvg = document.getElementById('mobile-gallery-svg');
+  const mobileGalleryLink = document.getElementById('mobile-gallery-link');
+  const mobileGalleryArcPath = document.getElementById('mobile-gallery-arc-path');
+  const mobileGalleryHitPath = document.getElementById('mobile-gallery-hit-path');
   const clickArcEl = document.getElementById('subject-click-arc');
   const previewEl = document.getElementById('hover-preview');
   const previewFrame = document.getElementById('hover-preview-frame');
@@ -1794,7 +1798,7 @@ function initFisheyeFloorGallery() {
     }
     ensureActivePropsLoaded();
     for (let i = 0; i < tileEntries.length; i++) {
-      tileEntries[i].tile = layout.tiles[i];
+      tileEntries[i].tile = layout.tiles[i] || null;
     }
     needsRender = true;
   }
@@ -1845,7 +1849,7 @@ function initFisheyeFloorGallery() {
       return;
     }
     const idx = tileEntries.findIndex((e) => e.project.slug === slug);
-    if (idx < 0) {
+    if (idx < 0 || !tileEntries[idx]?.tile) {
       resetZoomState();
       return;
     }
@@ -1921,6 +1925,7 @@ function initFisheyeFloorGallery() {
 
     try {
       sessionStorage.setItem('choikim:lastProjectSlug', entry.project.slug);
+      sessionStorage.removeItem('choikim:backTo');
     } catch {
       // Ignore storage access restrictions.
     }
@@ -2131,6 +2136,7 @@ function initFisheyeFloorGallery() {
     for (let i = 0; i < tileEntries.length; i++) {
       const entry = tileEntries[i];
       const { tile } = entry;
+      if (!tile) continue;
       const lift = entry.hoverAmt * 0.65;
       const center = [tile.pos[0], tile.pos[1], tile.pos[2] + lift];
 
@@ -2221,9 +2227,9 @@ function initFisheyeFloorGallery() {
   let arcElemHovered = false;
   let aboutNavigating = false;
 
-  // Cute mobile/portrait chibi roaming state: mini William scampers around the red rug weaving between icons!
-  const CHIBI_SCALE = 0.34;
-  const PORTRAIT_RUG = ROOM_SCENE_CONFIG.portraitRugUv || { cx: 0.5253, cy: 0.6225, rx: 0.215, ry: 0.095 };
+  // Cute mobile/portrait chibi roaming state: mini William scampers around the red rug!
+  const CHIBI_SCALE = 0.40;
+  const PORTRAIT_RUG = ROOM_SCENE_CONFIG.portraitRugUv || { cx: 0.5253, cy: 0.654, rx: 0.205, ry: 0.068 };
   let chibiUvX = PORTRAIT_RUG.cx;
   let chibiUvY = PORTRAIT_RUG.cy;
   let chibiTargetU = PORTRAIT_RUG.cx;
@@ -2243,6 +2249,7 @@ function initFisheyeFloorGallery() {
     const cam = getActiveCamera();
     for (let i = 0; i < tileEntries.length; i++) {
       const t = tileEntries[i].tile;
+      if (!t) continue;
       const [nx, ny] = projectRoomPointToNdc(t.pos, cam.loc, layout.scaleX, layout.scaleY, cam);
       const u = 0.5 + nx * layout.scaleX * 0.5;
       const v = 0.5 - ny * layout.scaleY * 0.5;
@@ -2356,7 +2363,7 @@ function initFisheyeFloorGallery() {
       const py = (0.5 - screenNdcY * 0.5) * cssHeight;
       const arcW = clamp(sceneUnit * 0.105, 76, 108);
       // If a hovered/lifted tile is directly overlapping "click me", hide "click me" cleanly
-      if (activeIdx >= 0 && tileEntries[activeIdx]?.hoverAmt > 0.15) {
+      if (activeIdx >= 0 && tileEntries[activeIdx]?.tile && tileEntries[activeIdx]?.hoverAmt > 0.15) {
         const at = tileEntries[activeIdx].tile;
         const ax = (at.restNdcX * 0.5 + 0.5) * cssWidth;
         const ay = (0.5 - at.restNdcY * 0.5) * cssHeight;
@@ -2385,6 +2392,71 @@ function initFisheyeFloorGallery() {
     clickArcEl.style.setProperty('--arc-x', `${px.toFixed(1)}px`);
     clickArcEl.style.setProperty('--arc-y', `${py.toFixed(1)}px`);
     clickArcEl.style.setProperty('--arc-rot', `${orbitDeg.toFixed(1)}deg`);
+  }
+
+  function openGalleryPage(newTab = false) {
+    if (newTab) {
+      window.open('projects.html', '_blank', 'noopener');
+      return;
+    }
+    if (aboutNavigating || zoomState) return;
+    aboutNavigating = true;
+    if (reducedMotion) {
+      window.location.href = 'projects.html';
+      return;
+    }
+    if (clickArcEl) clickArcEl.dataset.hidden = 'true';
+    if (mobileGallerySvg) mobileGallerySvg.dataset.hidden = 'true';
+    if (zoomVeil) {
+      zoomVeil.dataset.active = 'true';
+      zoomVeil.style.transition = 'opacity 220ms ease';
+      zoomVeil.style.setProperty('--veil-opacity', '1');
+    }
+    setTimeout(() => {
+      window.location.href = 'projects.html';
+    }, 220);
+  }
+
+  if (mobileGalleryLink) {
+    mobileGalleryLink.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      openGalleryPage(false);
+    });
+  }
+
+  function syncMobileGalleryArc(liveCamPos) {
+    if (!mobileGallerySvg || !mobileGalleryArcPath || !mobileGalleryHitPath) return;
+    const ready = portraitRoomLoaded >= 0.35;
+    const hide = Boolean(!layout.isPortrait || zoomState || aboutNavigating || !ready);
+    mobileGallerySvg.dataset.ready = ready ? 'true' : 'false';
+    mobileGallerySvg.dataset.hidden = hide ? 'true' : 'false';
+    if (hide) return;
+
+    mobileGallerySvg.setAttribute('viewBox', `0 0 ${cssWidth} ${cssHeight}`);
+    const cam = getActiveCamera();
+    // Curve smoothly right along the upper inner rim of the red circular rug (r = 7.65 inside r = 9.4)!
+    // Screen-UP world angle on portrait camera is 126 deg (2.1991 rad).
+    const upRad = (126 * Math.PI) / 180;
+    const halfSpan = (58 * Math.PI) / 180;
+    const rugR = 6.75;
+    const pts = [];
+    const steps = 16;
+    for (let s = 0; s <= steps; s++) {
+      // Sweep left-to-right visually (larger angle -> smaller angle along upper semicircle)
+      const a = upRad + halfSpan - (2 * halfSpan * s) / steps;
+      const [nx, ny] = projectRoomPointToNdc(
+        [rugR * Math.cos(a), rugR * Math.sin(a), ROOM_SCENE_CONFIG.floorZ],
+        liveCamPos,
+        layout.scaleX,
+        layout.scaleY,
+        cam
+      );
+      pts.push([(nx * 0.5 + 0.5) * cssWidth, (0.5 - ny * 0.5) * cssHeight]);
+    }
+    const d = openPolylineSmoothPath(pts);
+    mobileGalleryArcPath.setAttribute('d', d);
+    mobileGalleryHitPath.setAttribute('d', d);
   }
 
   function openAboutPage(newTab = false) {
@@ -3478,6 +3550,7 @@ function initFisheyeFloorGallery() {
     const liveCamPos = getLiveCamPos(camShiftX, camShiftY);
     syncClickMeArc();
     syncGroupOutlines(liveCamPos);
+    syncMobileGalleryArc(liveCamPos);
 
     const activeCam = getActiveCamera();
     const activeAspect = getActiveSceneAspect();
@@ -3698,8 +3771,9 @@ function initFisheyeFloorGallery() {
       .map((entry, i) => ({
         entry,
         i,
-        sortKey: -entry.tile.restDist + entry.hoverAmt * 100.0,
+        sortKey: entry.tile ? -entry.tile.restDist + entry.hoverAmt * 100.0 : -999,
       }))
+      .filter((item) => Boolean(item.entry.tile))
       .sort((a, b) => a.sortKey - b.sortKey);
 
     if (!layout.isPortrait) {

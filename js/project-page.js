@@ -166,12 +166,25 @@ async function renderProjectPage() {
   const notFound = document.getElementById('project-not-found');
   const pager = document.getElementById('project-pager');
 
-  // Wire "← Back" link to trigger reverse zoom-out transition back onto this project's favicon.
+  // Wire "← Back" link: return cleanly to `projects.html` if opened from the mobile gallery,
+  // otherwise trigger reverse zoom-out transition back onto this project's favicon in the room.
   const backLink = document.querySelector('.project-topbar a[href="index.html"]');
   if (backLink) {
+    let backTo = null;
+    try {
+      backTo = sessionStorage.getItem('choikim:backTo');
+    } catch {}
+    if (backTo === 'projects.html') {
+      backLink.href = 'projects.html';
+      backLink.textContent = '← Project Gallery';
+    }
     backLink.addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
       e.preventDefault();
+      if (backTo === 'projects.html') {
+        transitionNavigate('projects.html', 'fade', { type: 'fade' });
+        return;
+      }
       const returnSlug = project ? project.slug : PROJECTS[0].slug;
       transitionNavigate('index.html', 'zoom-out', { type: 'zoom-out', slug: returnSlug });
     });

@@ -49,6 +49,19 @@
     <!-- Curved inner-rug group labels & hand-drawn wavy white arrows -->
     <svg id="group-outlines-svg" class="group-outlines-svg" aria-hidden="true"></svg>
 
+    <!-- Portrait/mobile curved "Project Gallery →" arc along the top of the red rug -->
+    <svg id="mobile-gallery-svg" class="mobile-gallery-svg" data-ready="false" data-hidden="true" aria-label="Project Gallery">
+      <defs>
+        <path id="mobile-gallery-arc-path" d="" />
+      </defs>
+      <a id="mobile-gallery-link" href="projects.html" aria-label="Open Project Gallery">
+        <path id="mobile-gallery-hit-path" class="mobile-gallery-hit" d="" />
+        <text class="mobile-gallery-label">
+          <textPath href="#mobile-gallery-arc-path" startOffset="50%" text-anchor="middle">Project Gallery &#8594;</textPath>
+        </text>
+      </a>
+    </svg>
+
     <!-- Curved "click me" arc floating above William's head, linking to About Me -->
     <a id="subject-click-arc" class="subject-click-arc" href="about.html" aria-label="About William Choi-Kim" data-ready="false">
       <svg viewBox="0 0 220 92" aria-hidden="true">
