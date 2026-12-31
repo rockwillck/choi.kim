@@ -61,6 +61,13 @@ async function loadProjectMarkdown(slug) {
   return COMPILED_PROJECTS[slug] || null;
 }
 
+const EXT_ARROW_SVG = '<svg class="ext-arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 9.5L9.5 2.5M4 2.5h5.5V8" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function setExternalLinkLabel(el, text) {
+  el.textContent = text;
+  el.insertAdjacentHTML('beforeend', EXT_ARROW_SVG);
+}
+
 function applyProjectToDom(project, parsed) {
   const merged = mergeProjectMeta(project, parsed?.meta);
 
@@ -69,7 +76,7 @@ function applyProjectToDom(project, parsed) {
   const topExternal = document.getElementById('top-external-link');
   if (topExternal && merged.url) {
     topExternal.href = merged.url;
-    topExternal.textContent = `${merged.displayUrl || merged.url} ↗`;
+    setExternalLinkLabel(topExternal, merged.displayUrl || merged.url);
     topExternal.hidden = false;
   }
 
@@ -127,7 +134,7 @@ function applyProjectToDom(project, parsed) {
       visit.href = merged.url;
       visit.target = '_blank';
       visit.rel = 'noopener noreferrer';
-      visit.textContent = `Visit ${merged.displayUrl || merged.title} ↗`;
+      setExternalLinkLabel(visit, `Visit ${merged.displayUrl || merged.title}`);
       actionsEl.appendChild(visit);
     }
 
@@ -137,7 +144,7 @@ function applyProjectToDom(project, parsed) {
       repo.href = merged.repoUrl;
       repo.target = '_blank';
       repo.rel = 'noopener noreferrer';
-      repo.textContent = 'Source on GitHub ↗';
+      setExternalLinkLabel(repo, 'Source on GitHub');
       actionsEl.appendChild(repo);
     }
   }

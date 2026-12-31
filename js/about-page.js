@@ -137,18 +137,21 @@ function applyAboutToDom(parsed) {
     bodyEl.innerHTML = parsed.html;
   }
 
+  const EXT_ARROW_SVG = '<svg class="ext-arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 9.5L9.5 2.5M4 2.5h5.5V8" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
   const topLink = document.getElementById('about-top-link');
   if (topLink && meta.github) {
     topLink.href = meta.github;
-    topLink.textContent = `${meta.github.replace(/^https?:\/\//, '')} ↗`;
+    topLink.textContent = meta.github.replace(/^https?:\/\//, '');
+    topLink.insertAdjacentHTML('beforeend', EXT_ARROW_SVG);
   }
 
   const actionsEl = document.getElementById('about-actions');
   if (actionsEl) {
     actionsEl.replaceChildren();
     const links = [
-      meta.wallpapers ? { label: 'Wallpapers ↗', href: meta.wallpapers, primary: true } : null,
-      meta.email ? { label: meta.email, href: `mailto:${meta.email}`, primary: false } : null,
+      meta.wallpapers ? { label: 'Wallpapers', href: meta.wallpapers, primary: true, external: true } : null,
+      meta.email ? { label: meta.email, href: `mailto:${meta.email}`, primary: false, external: false } : null,
     ].filter(Boolean);
 
     links.forEach((item) => {
@@ -160,6 +163,7 @@ function applyAboutToDom(parsed) {
         a.rel = 'noopener noreferrer';
       }
       a.textContent = item.label;
+      if (item.external) a.insertAdjacentHTML('beforeend', EXT_ARROW_SVG);
       actionsEl.appendChild(a);
     });
     actionsEl.hidden = links.length === 0;
