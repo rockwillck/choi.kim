@@ -18,6 +18,7 @@
 import {
   BLENDER_CAMERA,
   PORTRAIT_BLENDER_CAMERA,
+  PORTRAIT_ROOM_PROPS,
   PROJECTS,
   PROJECT_GROUPS,
   ROOM_PROPS,
@@ -67,6 +68,8 @@ uniform float uDeskLampGlow;
 uniform float uDresserLampGlow;
 uniform float uNightLampGlow;
 uniform float uLaptopGlow;
+uniform vec2 uDresserLampUv;
+uniform vec2 uLaptopUv;
 uniform vec4 uWallHighlight;    // (cx, cy, spotRx, spotRy)
 uniform float uWallHighlightAmt;
 
@@ -189,9 +192,9 @@ void main() {
     roomCol += vec3(0.34, 0.23, 0.09) * pool * uDeskLampGlow + vec3(0.30, 0.22, 0.10) * hot * uDeskLampGlow;
   }
   if (uDresserLampGlow > 0.002) {
-    vec2 dr = (uv - vec2(0.798, 0.052)) / vec2(0.068, 0.120);
+    vec2 dr = (uv - uDresserLampUv) / vec2(0.068, 0.120);
     float pool = exp(-dot(dr, dr) * 1.45);
-    vec2 dome = (uv - vec2(0.798, 0.050)) / vec2(0.020, 0.036);
+    vec2 dome = (uv - (uDresserLampUv - vec2(0.0, 0.002))) / vec2(0.020, 0.036);
     float hot = exp(-dot(dome, dome) * 2.3);
     roomCol += vec3(0.34, 0.23, 0.09) * pool * uDresserLampGlow + vec3(0.30, 0.22, 0.10) * hot * uDresserLampGlow;
   }
@@ -203,7 +206,7 @@ void main() {
     roomCol += vec3(0.34, 0.23, 0.09) * pool * uNightLampGlow + vec3(0.30, 0.22, 0.10) * hot * uNightLampGlow;
   }
   if (uLaptopGlow > 0.002) {
-    vec2 lp = (uv - vec2(0.183, 0.132)) / vec2(0.036, 0.064);
+    vec2 lp = (uv - uLaptopUv) / vec2(0.046, 0.064);
     float scr = exp(-dot(lp, lp) * 2.0);
     roomCol += vec3(0.15, 0.20, 0.26) * scr * uLaptopGlow;
   }
@@ -348,6 +351,7 @@ uniform vec2 uHopVec;        // Per-book radial jump direction & height
 uniform float uHopScale;     // Per-book perspective scale boost at apex
 uniform float uBookHop;      // 0..1 vertical hop arc
 uniform float uBookTilt;     // radians playful mid-air tilt
+uniform float uRoomAspect;   // Active room aspect (16/9 desktop, 0.50 portrait)
 
 out vec4 outColor;
 
@@ -382,7 +386,12 @@ void main() {
   vec2 baseImgNdc = zNdc * uCoverScale;
   vec2 baseUv = vec2(0.5 + baseImgNdc.x * 0.5, 0.5 - baseImgNdc.y * 0.5);
 
-  if (baseUv.x < 0.14 || baseUv.x > 0.37 || baseUv.y < 0.42 || baseUv.y > 0.80) {
+  if (
+    baseUv.x < uBooksCrop.x - 0.12 ||
+    baseUv.x > uBooksCrop.z + 0.12 ||
+    baseUv.y < uBooksCrop.y - 0.12 ||
+    baseUv.y > uBooksCrop.w + 0.12
+  ) {
     discard;
   }
 
@@ -414,11 +423,11 @@ void main() {
   vec2 hopOff = uHopVec * uBookHop;
   float invScale = 1.0 / (1.0 + uBookHop * uHopScale);
   vec2 rel = uv - (uBooksCenter + hopOff);
-  vec2 relPx = vec2(rel.x * 1.777778, rel.y) * invScale;
+  vec2 relPx = vec2(rel.x * uRoomAspect, rel.y) * invScale;
   float cs = cos(-uBookTilt);
   float sn = sin(-uBookTilt);
   vec2 rotPx = vec2(relPx.x * cs - relPx.y * sn, relPx.x * sn + relPx.y * cs);
-  vec2 bUv = uBooksCenter + vec2(rotPx.x / 1.777778, rotPx.y);
+  vec2 bUv = uBooksCenter + vec2(rotPx.x / uRoomAspect, rotPx.y);
 
   vec4 bk = sampleBooksCrop(bUv);
   float bkA = bk.a * uBooksLoaded;
@@ -703,6 +712,8 @@ uniform vec3 uObjUp;       // Unit horizontal up axis on floor
 uniform vec3 uObjNormal;   // [0, 0, 1] floor normal
 uniform float uHalfSize;   // Physical half-width in Blender room units
 uniform float uHoverLift;  // Gentle lift up off the floorboards on hover
+uniform vec4 uArcParams;   // (rInner, rOuter, thetaLeft, thetaRight); rOuter > rInner enables arc-trapezoid
+uniform float uArcFlipV;   // +1.0 upper semicircle (outer=top), -1.0 lower semicircle (inner=top)
 
 uniform vec3 uCamPos;      // Exact Blender camera world position
 uniform vec3 uCamRight;    // Exact Blender camera orthonormal basis
@@ -733,10 +744,22 @@ void main() {
   vec3 uAxis = normalize(mix(uObjUp, flatUp, uFlatten));
   vec3 nAxis = normalize(mix(uObjNormal, flatNormal, uFlatten));
 
-  vec3 worldPos = uObjPos
+  vec3 flatWorldPos = uObjPos
     + nAxis * uHoverLift
     + rAxis * (local.x * uHalfSize)
     + uAxis * (local.y * uHalfSize);
+
+  vec3 worldPos = flatWorldPos;
+  if (uArcParams.y > uArcParams.x) {
+    float rMid = 0.5 * (uArcParams.x + uArcParams.y);
+    float rHalf = 0.5 * (uArcParams.y - uArcParams.x);
+    float thMid = 0.5 * (uArcParams.z + uArcParams.w);
+    float thHalf = 0.5 * (uArcParams.w - uArcParams.z);
+    float rad = rMid + (local.y * uArcFlipV) * rHalf;
+    float th = thMid + quad.x * thHalf;
+    vec3 arcWorldPos = vec3(cos(th) * rad, sin(th) * rad, uObjPos.z + uHoverLift);
+    worldPos = mix(arcWorldPos, flatWorldPos, uFlatten);
+  }
 
   // Exact Blender Cycles FISHEYE_EQUISOLID projection:
   vec3 rel = worldPos - uCamPos;
@@ -772,6 +795,8 @@ uniform float uHover;
 uniform float uAlpha;
 uniform float uFavLoaded;
 uniform float uFlatten;
+uniform float uArcAspect;
+uniform vec3 uCardBg;
 
 out vec4 outColor;
 
@@ -781,27 +806,34 @@ float sdRoundBox(vec2 p, vec2 b, float r) {
 }
 
 void main() {
-  float cornerR = mix(0.14, 0.04, uFlatten);
-  float sd = sdRoundBox(vQuad, vec2(1.0), cornerR);
+  float ar = mix(max(1.0, uArcAspect), 1.0, uFlatten);
+  vec2 isoP = vec2(vQuad.x * ar, vQuad.y);
+  vec2 boxHalf = vec2(ar, 1.0);
+  float cornerR = mix(0.16, 0.04, uFlatten);
+  float sd = sdRoundBox(isoP, boxHalf, cornerR);
 
   float fw = max(fwidth(sd), 0.005);
   float faceMask = 1.0 - smoothstep(-fw, fw, sd);
 
   // Thin physical tile/print edge thickness resting flush on the floorboards
   vec2 bevelOff = vec2(0.024, 0.032) * (1.0 - uFlatten);
-  float bevelSd = sdRoundBox(vQuad - bevelOff, vec2(0.996), cornerR);
+  float bevelSd = sdRoundBox(isoP - bevelOff, boxHalf - vec2(0.004), cornerR);
   float bevelMask = (1.0 - smoothstep(-fw, fw, bevelSd)) * (1.0 - faceMask);
 
   // Tight, realistic floor-contact shadow at rest; softens & expands smoothly when lifted on hover!
   float shDist = mix(0.032, 0.115, uHover);
-  vec2 shPos = vQuad - vec2(shDist * 0.78, shDist * 1.05);
-  float shSd = sdRoundBox(shPos, vec2(0.99), cornerR);
+  vec2 shPos = isoP - vec2(shDist * 0.78, shDist * 1.05);
+  float shSd = sdRoundBox(shPos, boxHalf - vec2(0.01), cornerR);
   float shBlur = mix(0.095, 0.28, uHover);
   float shadowMask = (1.0 - smoothstep(-0.02, shBlur, shSd)) * (1.0 - max(faceMask, bevelMask));
   float shadowAlpha = shadowMask * mix(0.36, 0.44, uHover) * (1.0 - uFlatten) * uAlpha;
 
-  vec2 texUv = clamp(vQuad * 0.5 + 0.5, 0.0, 1.0);
-  vec3 favColor = texture(uFavTex, texUv).rgb;
+  // Keep every favicon 1:1 unstretched at the center of curved arc-trapezoids while its brand favBg fills the curved wings cleanly!
+  vec2 isoUv = vec2(vQuad.x * 0.5 * ar + 0.5, vQuad.y * 0.5 + 0.5);
+  vec2 texUv = clamp(isoUv, vec2(0.01), vec2(0.99));
+  vec3 sampledFav = texture(uFavTex, texUv).rgb;
+  float wingBlend = smoothstep(0.0, 0.04, isoUv.x) * (1.0 - smoothstep(0.96, 1.0, isoUv.x));
+  vec3 favColor = mix(uCardBg, sampledFav, mix(wingBlend, 1.0, uFlatten));
   vec3 placeholder = vec3(0.955, 0.945, 0.918);
   vec3 iconCol = mix(placeholder, favColor, uFavLoaded);
 
@@ -1128,8 +1160,18 @@ function initFisheyeFloorGallery() {
   const previewImg = document.getElementById('hover-preview-img');
   const previewTitle = document.getElementById('hover-preview-title');
   const zoomVeil = document.getElementById('zoom-veil');
+  const sigLoader = document.getElementById('sig-loader');
   const navList = document.getElementById('project-nav-list');
   const fallbackSection = document.getElementById('fallback-grid');
+
+  let loaderDismissed = false;
+  function dismissSigLoader() {
+    if (loaderDismissed) return;
+    loaderDismissed = true;
+    if (sigLoader) sigLoader.dataset.done = 'true';
+  }
+  // Failsafe so loader can never hang even if an optional texture fails
+  setTimeout(dismissSigLoader, 5000);
 
   if (!canvas) return;
 
@@ -1179,6 +1221,7 @@ function initFisheyeFloorGallery() {
   });
 
   if (!gl) {
+    dismissSigLoader();
     canvas.hidden = true;
     if (fallbackSection) {
       fallbackSection.hidden = false;
@@ -1223,6 +1266,8 @@ function initFisheyeFloorGallery() {
     uDresserLampGlow: gl.getUniformLocation(roomProg, 'uDresserLampGlow'),
     uNightLampGlow: gl.getUniformLocation(roomProg, 'uNightLampGlow'),
     uLaptopGlow: gl.getUniformLocation(roomProg, 'uLaptopGlow'),
+    uDresserLampUv: gl.getUniformLocation(roomProg, 'uDresserLampUv'),
+    uLaptopUv: gl.getUniformLocation(roomProg, 'uLaptopUv'),
     uWallHighlight: gl.getUniformLocation(roomProg, 'uWallHighlight'),
     uWallHighlightAmt: gl.getUniformLocation(roomProg, 'uWallHighlightAmt'),
   };
@@ -1266,6 +1311,7 @@ function initFisheyeFloorGallery() {
     uHopScale: gl.getUniformLocation(booksProg, 'uHopScale'),
     uBookHop: gl.getUniformLocation(booksProg, 'uBookHop'),
     uBookTilt: gl.getUniformLocation(booksProg, 'uBookTilt'),
+    uRoomAspect: gl.getUniformLocation(booksProg, 'uRoomAspect'),
   };
 
   const subjProg = createProgram(gl, ROOM_VS_SRC, SUBJECT_FS_SRC);
@@ -1308,6 +1354,10 @@ function initFisheyeFloorGallery() {
     uObjNormal: gl.getUniformLocation(objProg, 'uObjNormal'),
     uHalfSize: gl.getUniformLocation(objProg, 'uHalfSize'),
     uHoverLift: gl.getUniformLocation(objProg, 'uHoverLift'),
+    uArcParams: gl.getUniformLocation(objProg, 'uArcParams'),
+    uArcFlipV: gl.getUniformLocation(objProg, 'uArcFlipV'),
+    uArcAspect: gl.getUniformLocation(objProg, 'uArcAspect'),
+    uCardBg: gl.getUniformLocation(objProg, 'uCardBg'),
     uCamPos: gl.getUniformLocation(objProg, 'uCamPos'),
     uCamRight: gl.getUniformLocation(objProg, 'uCamRight'),
     uCamUp: gl.getUniformLocation(objProg, 'uCamUp'),
@@ -1474,67 +1524,76 @@ function initFisheyeFloorGallery() {
     return tex;
   }
 
-  // Load 3 separate complete floor book cutouts so each book jumps individually!
-  const bookEntries = ROOM_PROPS.books.map((spec) => {
-    const entry = {
+  // Load 3 separate complete floor book cutouts & 3D Cycles 6-frame animated plants lazily per viewport mode
+  // so mobile never wastes bandwidth downloading desktop props (and desktop never downloads portrait props)!
+  function makeBookEntries(specs) {
+    return specs.map((spec) => ({
       ...spec,
       tex: createEmptyRgbaTex(),
       loaded: 0,
       loadedTarget: 0,
+      requested: false,
       active: false,
       waitDelay: 0,
       t: 0,
       hop: 0,
       tilt: 0,
       dir: 1,
-    };
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      gl.bindTexture(gl.TEXTURE_2D, entry.tex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      entry.loadedTarget = 1;
-      needsRender = true;
-    };
-    img.src = spec.src;
-    return entry;
-  });
+    }));
+  }
 
-  // Load 4 real 3D Cycles 6-frame animated plant sprite sheets!
-  const plantEntries = ROOM_PROPS.plants.map((spec) => {
-    const entry = {
+  function makePlantEntries(specs) {
+    return specs.map((spec) => ({
       ...spec,
       tex: createEmptyRgbaTex(),
       loaded: 0,
       loadedTarget: 0,
+      requested: false,
       playing: false,
       t: 0,
       frameA: 0,
       frameB: 0,
       frameMix: 0,
       cooldown: 0,
-    };
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      gl.bindTexture(gl.TEXTURE_2D, entry.tex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      entry.loadedTarget = 1;
-      needsRender = true;
-    };
-    img.src = spec.src;
-    return entry;
-  });
+    }));
+  }
+
+  function requestPropTexList(entries) {
+    entries.forEach((entry) => {
+      if (entry.requested) return;
+      entry.requested = true;
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        gl.bindTexture(gl.TEXTURE_2D, entry.tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        entry.loadedTarget = 1;
+        needsRender = true;
+      };
+      img.src = entry.src;
+    });
+  }
+
+  const bookEntries = makeBookEntries(ROOM_PROPS.books);
+  const plantEntries = makePlantEntries(ROOM_PROPS.plants);
+  const portraitBookEntries = makeBookEntries(PORTRAIT_ROOM_PROPS.books);
+  const portraitPlantEntries = makePlantEntries(PORTRAIT_ROOM_PROPS.plants);
+
+  function ensureActivePropsLoaded() {
+    if (layout.isPortrait) {
+      requestPropTexList(portraitBookEntries);
+      requestPropTexList(portraitPlantEntries);
+    } else {
+      requestPropTexList(bookEntries);
+      requestPropTexList(plantEntries);
+    }
+  }
+  ensureActivePropsLoaded();
 
   // Load 15 crisp 512x512 floor icon textures (respecting Markdown frontmatter `favicon`, `favBg`, `favPad`)
   const tileEntries = resolvedProjects.map((project, index) => ({
@@ -1733,6 +1792,7 @@ function initFisheyeFloorGallery() {
     } else {
       ensureDesktopRoomLoaded();
     }
+    ensureActivePropsLoaded();
     for (let i = 0; i < tileEntries.length; i++) {
       tileEntries[i].tile = layout.tiles[i];
     }
@@ -2085,6 +2145,23 @@ function initFisheyeFloorGallery() {
         camPos[1] + rayDir[1] * t,
         camPos[2] + rayDir[2] * t,
       ];
+
+      // Exact polar annular-sector hit-testing for curved arc-trapezoid tiles!
+      if (tile.arc) {
+        const r = Math.hypot(hit[0], hit[1]);
+        const padR = 0.22 + entry.hoverAmt * 0.14;
+        if (r >= tile.arc.rInner - padR && r <= tile.arc.rOuter + padR) {
+          let angDiff = Math.atan2(hit[1], hit[0]) - tile.arc.thMid;
+          while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+          while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+          if (Math.abs(angDiff) <= tile.arc.halfSpan * 1.05) {
+            bestT = t;
+            bestIdx = i;
+          }
+        }
+        continue;
+      }
+
       const d = vSub(hit, center);
       const u = vDot(d, tile.rightAxis);
       const v = vDot(d, tile.upAxis);
@@ -2577,6 +2654,19 @@ function initFisheyeFloorGallery() {
     }
   }
 
+  function getActiveRoomProps() {
+    return layout.isPortrait ? PORTRAIT_ROOM_PROPS : ROOM_PROPS;
+  }
+  function getActiveBooks() {
+    return layout.isPortrait ? portraitBookEntries : bookEntries;
+  }
+  function getActivePlants() {
+    return layout.isPortrait ? portraitPlantEntries : plantEntries;
+  }
+
+  let touchLampTimer = 0;
+  let touchLaptopTimer = 0;
+
   function screenClientToRoomUvAtDist(clientX, clientY, dist) {
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
@@ -2585,16 +2675,18 @@ function initFisheyeFloorGallery() {
     const imgX = ndcX * layout.scaleX;
     const imgY = ndcY * layout.scaleY;
 
-    const sx = camShiftX * depthLoaded;
-    const sy = camShiftY * depthLoaded;
+    const cam = getActiveCamera();
+    const dLoaded = layout.isPortrait ? portraitDepthLoaded : depthLoaded;
+    const sx = camShiftX * dLoaded;
+    const sy = camShiftY * dLoaded;
     if (Math.hypot(sx, sy) < 1e-4) {
       return [0.5 + imgX * 0.5, 0.5 - imgY * 0.5];
     }
 
-    const xMm = imgX * BLENDER_CAMERA.sensorHalfW;
-    const yMm = imgY * BLENDER_CAMERA.sensorHalfH;
+    const xMm = imgX * cam.sensorHalfW;
+    const yMm = imgY * cam.sensorHalfH;
     const rMm = Math.hypot(xMm, yMm);
-    const sinHalf = Math.min(0.999, rMm / (2.0 * BLENDER_CAMERA.fisheyeLens));
+    const sinHalf = Math.min(0.999, rMm / (2.0 * cam.fisheyeLens));
     const theta = 2.0 * Math.asin(sinHalf);
     const dx = rMm > 1e-5 ? xMm / rMm : 0;
     const dy = rMm > 1e-5 ? yMm / rMm : 0;
@@ -2611,12 +2703,12 @@ function initFisheyeFloorGallery() {
     const oz = rz * dPrime;
     const orxy = Math.hypot(ox, oy);
     const oTh = Math.atan2(orxy, Math.max(0.05, oz));
-    const orMm = 2.0 * BLENDER_CAMERA.fisheyeLens * Math.sin(oTh * 0.5);
+    const orMm = 2.0 * cam.fisheyeLens * Math.sin(oTh * 0.5);
     const odx = orxy > 1e-5 ? ox / orxy : 0;
     const ody = orxy > 1e-5 ? oy / orxy : 0;
     return [
-      0.5 + ((orMm * odx) / BLENDER_CAMERA.sensorHalfW) * 0.5,
-      0.5 - ((orMm * ody) / BLENDER_CAMERA.sensorHalfH) * 0.5,
+      0.5 + ((orMm * odx) / cam.sensorHalfW) * 0.5,
+      0.5 - ((orMm * ody) / cam.sensorHalfH) * 0.5,
     ];
   }
 
@@ -2630,11 +2722,12 @@ function initFisheyeFloorGallery() {
   function triggerPropHover(propId, force = false) {
     if (reducedMotion || !propId) return;
     if (propId === 'books') {
-      const anyActive = bookEntries.some((b) => b.active);
+      const books = getActiveBooks();
+      const anyActive = books.some((b) => b.active);
       if (force || (!anyActive && booksCooldown <= 0)) {
         booksFlipDir = -booksFlipDir;
         booksCooldown = 0.25;
-        bookEntries.forEach((b) => {
+        books.forEach((b) => {
           b.active = true;
           b.waitDelay = b.delay;
           b.t = 0;
@@ -2644,7 +2737,17 @@ function initFisheyeFloorGallery() {
       }
       return;
     }
-    const plant = plantEntries.find((p) => p.id === propId);
+    if (propId === 'dresser_lamp' && force) {
+      touchLampTimer = 1.4;
+      needsRender = true;
+      return;
+    }
+    if (propId === 'desk_laptop' && force) {
+      touchLaptopTimer = 1.4;
+      needsRender = true;
+      return;
+    }
+    const plant = getActivePlants().find((p) => p.id === propId);
     if (plant && (force || (!plant.playing && plant.cooldown <= 0))) {
       plant.playing = true;
       plant.t = 0;
@@ -2655,13 +2758,14 @@ function initFisheyeFloorGallery() {
 
   function inOrientedBox(uv, cx, cy, hx, hy, angle) {
     if (!uv) return false;
-    const dx = (uv[0] - cx) * ROOM_SCENE_CONFIG.sceneAspect;
+    const aK = getActiveSceneAspect();
+    const dx = (uv[0] - cx) * aK;
     const dy = uv[1] - cy;
     const c = Math.cos(-angle);
     const s = Math.sin(-angle);
     const lx = dx * c - dy * s;
     const ly = dx * s + dy * c;
-    return Math.abs(lx) <= hx * ROOM_SCENE_CONFIG.sceneAspect && Math.abs(ly) <= hy;
+    return Math.abs(lx) <= hx * aK && Math.abs(ly) <= hy;
   }
 
   function checkRoomPropHover(clientX, clientY, tileHit) {
@@ -2675,26 +2779,24 @@ function initFisheyeFloorGallery() {
       return null;
     }
 
+    const props = getActiveRoomProps();
     let hitId = null;
     let wallHit = null;
 
-    // Check foreground mushroom lamps first so hovering the top-right dresser lamp
-    // glows warmly instead of accidentally hitting the wall picture behind it!
-    const uvLamp = screenClientToRoomUvAtDist(clientX, clientY, ROOM_PROPS.deskLamp.avgDist);
-    deskLampHover = inEllipse(uvLamp, ROOM_PROPS.deskLamp.cx, ROOM_PROPS.deskLamp.cy, ROOM_PROPS.deskLamp.rx, ROOM_PROPS.deskLamp.ry);
+    const uvLamp = screenClientToRoomUvAtDist(clientX, clientY, props.deskLamp.avgDist);
+    deskLampHover = inEllipse(uvLamp, props.deskLamp.cx, props.deskLamp.cy, props.deskLamp.rx, props.deskLamp.ry);
     if (deskLampHover) hitId = 'desk_lamp';
 
-    const uvDresserLamp = screenClientToRoomUvAtDist(clientX, clientY, ROOM_PROPS.dresserLamp.avgDist);
-    dresserLampHover = !hitId && inEllipse(uvDresserLamp, ROOM_PROPS.dresserLamp.cx, ROOM_PROPS.dresserLamp.cy, ROOM_PROPS.dresserLamp.rx, ROOM_PROPS.dresserLamp.ry);
+    const uvDresserLamp = screenClientToRoomUvAtDist(clientX, clientY, props.dresserLamp.avgDist);
+    dresserLampHover = !hitId && inEllipse(uvDresserLamp, props.dresserLamp.cx, props.dresserLamp.cy, props.dresserLamp.rx, props.dresserLamp.ry);
     if (!hitId && dresserLampHover) hitId = 'dresser_lamp';
 
-    const uvNightLamp = screenClientToRoomUvAtDist(clientX, clientY, ROOM_PROPS.nightLamp.avgDist);
-    nightLampHover = !hitId && inEllipse(uvNightLamp, ROOM_PROPS.nightLamp.cx, ROOM_PROPS.nightLamp.cy, ROOM_PROPS.nightLamp.rx, ROOM_PROPS.nightLamp.ry);
+    const uvNightLamp = screenClientToRoomUvAtDist(clientX, clientY, props.nightLamp.avgDist);
+    nightLampHover = !hitId && inEllipse(uvNightLamp, props.nightLamp.cx, props.nightLamp.cy, props.nightLamp.rx, props.nightLamp.ry);
     if (!hitId && nightLampHover) hitId = 'night_lamp';
 
-    // Framed Wall Art (oriented tilted boxes matching the actual frames) -> wallpapers.williamck.com
     if (!hitId) {
-      const wallList = ROOM_PROPS.wallArt || [];
+      const wallList = props.wallArt || [];
       for (let i = 0; i < wallList.length; i++) {
         const wa = wallList[i];
         const uvW = screenClientToRoomUvAtDist(clientX, clientY, wa.avgDist);
@@ -2721,7 +2823,7 @@ function initFisheyeFloorGallery() {
     }
 
     if (!hitId) {
-      const bh = ROOM_PROPS.booksHitZone;
+      const bh = props.booksHitZone;
       const uvBooks = screenClientToRoomUvAtDist(clientX, clientY, bh.avgDist);
       if (inEllipse(uvBooks, bh.cx, bh.cy, bh.rx, bh.ry)) {
         hitId = 'books';
@@ -2729,8 +2831,9 @@ function initFisheyeFloorGallery() {
     }
 
     if (!hitId) {
-      for (let i = 0; i < plantEntries.length; i++) {
-        const p = plantEntries[i];
+      const plants = getActivePlants();
+      for (let i = 0; i < plants.length; i++) {
+        const p = plants[i];
         const uvP = screenClientToRoomUvAtDist(clientX, clientY, p.avgDist);
         if (inEllipse(uvP, p.cx, p.cy, p.rx, p.ry)) {
           hitId = p.id;
@@ -2739,8 +2842,8 @@ function initFisheyeFloorGallery() {
       }
     }
 
-    const uvLap = screenClientToRoomUvAtDist(clientX, clientY, ROOM_PROPS.deskLaptop.avgDist);
-    laptopHover = !wallHit && !deskLampHover && inEllipse(uvLap, ROOM_PROPS.deskLaptop.cx, ROOM_PROPS.deskLaptop.cy, ROOM_PROPS.deskLaptop.rx, ROOM_PROPS.deskLaptop.ry);
+    const uvLap = screenClientToRoomUvAtDist(clientX, clientY, props.deskLaptop.avgDist);
+    laptopHover = !wallHit && !deskLampHover && inEllipse(uvLap, props.deskLaptop.cx, props.deskLaptop.cy, props.deskLaptop.rx, props.deskLaptop.ry);
     if (!hitId && laptopHover) hitId = 'desk_laptop';
 
     if (hitId && hitId !== hoveredPropId && !wallHit) {
@@ -2780,7 +2883,23 @@ function initFisheyeFloorGallery() {
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (zoomState || aboutNavigating || e.pointerType !== 'mouse') return;
+    if (zoomState || aboutNavigating) return;
+    if (e.pointerType !== 'mouse') {
+      // Smooth 3D depth parallax & plant/book touch-swipe reactions on mobile!
+      if (!reducedMotion) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const nx = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
+          const ny = clamp(1 - ((e.clientY - rect.top) / rect.height) * 2, -1, 1);
+          targetMouseX = nx * 0.72;
+          targetMouseY = ny * 0.72;
+          needsRender = true;
+        }
+      }
+      const hitT = pickTile(e.clientX, e.clientY);
+      if (hitT < 0) checkRoomPropHover(e.clientX, e.clientY, -1);
+      return;
+    }
     pointerOnCanvas = true;
     pointerClientX = e.clientX;
     pointerClientY = e.clientY;
@@ -2998,8 +3117,10 @@ function initFisheyeFloorGallery() {
     } else {
       subjDepthLoaded = subjDepthLoadedTarget;
     }
-    for (let i = 0; i < bookEntries.length; i++) {
-      const b = bookEntries[i];
+    const activeBooks = getActiveBooks();
+    const activePlants = getActivePlants();
+    for (let i = 0; i < activeBooks.length; i++) {
+      const b = activeBooks[i];
       if (Math.abs(b.loadedTarget - b.loaded) > 1e-3) {
         b.loaded += (b.loadedTarget - b.loaded) * fadeSmooth;
         animating = true;
@@ -3007,8 +3128,8 @@ function initFisheyeFloorGallery() {
         b.loaded = b.loadedTarget;
       }
     }
-    for (let i = 0; i < plantEntries.length; i++) {
-      const p = plantEntries[i];
+    for (let i = 0; i < activePlants.length; i++) {
+      const p = activePlants[i];
       if (Math.abs(p.loadedTarget - p.loaded) > 1e-3) {
         p.loaded += (p.loadedTarget - p.loaded) * fadeSmooth;
         animating = true;
@@ -3017,11 +3138,28 @@ function initFisheyeFloorGallery() {
       }
     }
 
-    // Step real 3D room prop animations (3 staggered books, 4 real 3D plants, warm desk glow)
+    // Dismiss handwritten signature loader cleanly as soon as the active room + subject + props are ready!
+    if (!loaderDismissed) {
+      const activeRoomReady = layout.isPortrait ? portraitRoomLoadedTarget >= 1 : roomLoadedTarget >= 1;
+      const propsReady = activeBooks.every((b) => b.loadedTarget >= 1) && activePlants.every((p) => p.loadedTarget >= 1);
+      if (activeRoomReady && subjLoadedTarget >= 1 && propsReady) {
+        dismissSigLoader();
+      }
+    }
+
+    // Step real 3D room prop animations (3 staggered books, real 3D plants, warm lamp/laptop glows)
     if (!reducedMotion) {
       if (booksCooldown > 0) booksCooldown = Math.max(0, booksCooldown - dt);
-      for (let i = 0; i < bookEntries.length; i++) {
-        const b = bookEntries[i];
+      if (touchLampTimer > 0) {
+        touchLampTimer = Math.max(0, touchLampTimer - dt);
+        animating = true;
+      }
+      if (touchLaptopTimer > 0) {
+        touchLaptopTimer = Math.max(0, touchLaptopTimer - dt);
+        animating = true;
+      }
+      for (let i = 0; i < activeBooks.length; i++) {
+        const b = activeBooks[i];
         if (!b.active) continue;
         animating = true;
         if (b.waitDelay > 0) {
@@ -3047,8 +3185,8 @@ function initFisheyeFloorGallery() {
       }
 
       // Real 3D Cycles 6-frame plant leaf-rustle animations (0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 0)
-      for (let i = 0; i < plantEntries.length; i++) {
-        const p = plantEntries[i];
+      for (let i = 0; i < activePlants.length; i++) {
+        const p = activePlants[i];
         if (p.cooldown > 0) p.cooldown = Math.max(0, p.cooldown - dt);
         if (p.playing) {
           p.t += dt;
@@ -3079,7 +3217,7 @@ function initFisheyeFloorGallery() {
       } else {
         deskLampGlow = lampTarget;
       }
-      const drLampTarget = dresserLampHover ? 1.0 : 0.0;
+      const drLampTarget = (dresserLampHover || touchLampTimer > 0) ? 1.0 : 0.0;
       if (Math.abs(drLampTarget - dresserLampGlow) > 1e-3) {
         dresserLampGlow += (drLampTarget - dresserLampGlow) * glowSmooth;
         animating = true;
@@ -3093,7 +3231,7 @@ function initFisheyeFloorGallery() {
       } else {
         nightLampGlow = nlLampTarget;
       }
-      const lapTarget = laptopHover ? 1.0 : 0.0;
+      const lapTarget = (laptopHover || touchLaptopTimer > 0) ? 1.0 : 0.0;
       if (Math.abs(lapTarget - laptopGlow) > 1e-3) {
         laptopGlow += (lapTarget - laptopGlow) * glowSmooth;
         animating = true;
@@ -3371,72 +3509,74 @@ function initFisheyeFloorGallery() {
     gl.uniform1f(roomUniforms.uFisheyeLens, activeCam.fisheyeLens);
     gl.uniform2f(roomUniforms.uSensorHalf, activeCam.sensorHalfW, activeCam.sensorHalfH);
     gl.uniform1f(roomUniforms.uInvDepthMax, ROOM_SCENE_CONFIG.invDepthMax);
+    const activeProps = getActiveRoomProps();
     gl.uniform1f(roomUniforms.uDeskLampGlow, layout.isPortrait ? 0.0 : deskLampGlow);
-    gl.uniform1f(roomUniforms.uDresserLampGlow, layout.isPortrait ? 0.0 : dresserLampGlow);
+    gl.uniform1f(roomUniforms.uDresserLampGlow, dresserLampGlow);
     gl.uniform1f(roomUniforms.uNightLampGlow, layout.isPortrait ? 0.0 : nightLampGlow);
-    gl.uniform1f(roomUniforms.uLaptopGlow, layout.isPortrait ? 0.0 : laptopGlow);
+    gl.uniform1f(roomUniforms.uLaptopGlow, laptopGlow);
+    gl.uniform2f(roomUniforms.uDresserLampUv, activeProps.dresserLamp.cx, activeProps.dresserLamp.cy);
+    gl.uniform2f(roomUniforms.uLaptopUv, activeProps.deskLaptop.cx, activeProps.deskLaptop.cy);
     gl.uniform4fv(roomUniforms.uWallHighlight, wallHighlightSpot);
-    gl.uniform1f(roomUniforms.uWallHighlightAmt, layout.isPortrait ? 0.0 : wallHighlightAmt);
+    gl.uniform1f(roomUniforms.uWallHighlightAmt, wallHighlightAmt);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // ---- PASS 2 & 3: Desktop Real 3D-Animated Plants & Jumping Floor Books ----
+    // ---- PASS 2 & 3: Real 3D-Animated Plants & Individually Jumping Floor Books (BOTH Desktop & Portrait!) ----
     gl.enable(gl.BLEND);
-    if (!layout.isPortrait) {
-      gl.useProgram(plantAnimProg);
-      gl.bindVertexArray(roomVao);
-      gl.uniform2f(plantAnimUniforms.uCoverScale, layout.scaleX, layout.scaleY);
-      gl.uniform2f(plantAnimUniforms.uCamCenter, camCenterX, camCenterY);
-      gl.uniform2f(plantAnimUniforms.uCamAnchor, camAnchorX, camAnchorY);
-      gl.uniform1f(plantAnimUniforms.uCamZoom, camZoom);
-      gl.uniform1f(plantAnimUniforms.uDepthLoaded, depthLoaded);
-      gl.uniform2f(plantAnimUniforms.uCamShift, camShiftX, camShiftY);
-      gl.uniform1f(plantAnimUniforms.uFisheyeLens, BLENDER_CAMERA.fisheyeLens);
-      gl.uniform2f(plantAnimUniforms.uSensorHalf, BLENDER_CAMERA.sensorHalfW, BLENDER_CAMERA.sensorHalfH);
-      gl.uniform1i(plantAnimUniforms.uPlantTex, 0);
+    gl.useProgram(plantAnimProg);
+    gl.bindVertexArray(roomVao);
+    gl.uniform2f(plantAnimUniforms.uCoverScale, layout.scaleX, layout.scaleY);
+    gl.uniform2f(plantAnimUniforms.uCamCenter, camCenterX, camCenterY);
+    gl.uniform2f(plantAnimUniforms.uCamAnchor, camAnchorX, camAnchorY);
+    gl.uniform1f(plantAnimUniforms.uCamZoom, camZoom);
+    gl.uniform1f(plantAnimUniforms.uDepthLoaded, activeDepthLoaded);
+    gl.uniform2f(plantAnimUniforms.uCamShift, camShiftX, camShiftY);
+    gl.uniform1f(plantAnimUniforms.uFisheyeLens, activeCam.fisheyeLens);
+    gl.uniform2f(plantAnimUniforms.uSensorHalf, activeCam.sensorHalfW, activeCam.sensorHalfH);
+    gl.uniform1i(plantAnimUniforms.uPlantTex, 0);
 
-      for (let i = 0; i < plantEntries.length; i++) {
-        const p = plantEntries[i];
-        if (p.loaded < 0.005) continue;
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, p.tex);
-        gl.uniform1f(plantAnimUniforms.uPlantLoaded, p.loaded);
-        gl.uniform4fv(plantAnimUniforms.uPlantCrop, p.cropUv);
-        gl.uniform1f(plantAnimUniforms.uPlantDist, p.avgDist);
-        gl.uniform1f(plantAnimUniforms.uFrameA, p.frameA);
-        gl.uniform1f(plantAnimUniforms.uFrameB, p.frameB);
-        gl.uniform1f(plantAnimUniforms.uFrameMix, p.frameMix);
-        gl.uniform1f(plantAnimUniforms.uNumFrames, p.frames);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      }
+    for (let i = 0; i < activePlants.length; i++) {
+      const p = activePlants[i];
+      if (p.loaded < 0.005) continue;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, p.tex);
+      gl.uniform1f(plantAnimUniforms.uPlantLoaded, p.loaded);
+      gl.uniform4fv(plantAnimUniforms.uPlantCrop, p.cropUv);
+      gl.uniform1f(plantAnimUniforms.uPlantDist, p.avgDist);
+      gl.uniform1f(plantAnimUniforms.uFrameA, p.frameA);
+      gl.uniform1f(plantAnimUniforms.uFrameB, p.frameB);
+      gl.uniform1f(plantAnimUniforms.uFrameMix, p.frameMix);
+      gl.uniform1f(plantAnimUniforms.uNumFrames, p.frames);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
 
-      gl.useProgram(booksProg);
-      gl.bindVertexArray(roomVao);
-      gl.uniform2f(booksUniforms.uCoverScale, layout.scaleX, layout.scaleY);
-      gl.uniform2f(booksUniforms.uCamCenter, camCenterX, camCenterY);
-      gl.uniform2f(booksUniforms.uCamAnchor, camAnchorX, camAnchorY);
-      gl.uniform1f(booksUniforms.uCamZoom, camZoom);
-      gl.uniform1f(booksUniforms.uDepthLoaded, depthLoaded);
-      gl.uniform2f(booksUniforms.uCamShift, camShiftX, camShiftY);
-      gl.uniform1f(booksUniforms.uFisheyeLens, BLENDER_CAMERA.fisheyeLens);
-      gl.uniform2f(booksUniforms.uSensorHalf, BLENDER_CAMERA.sensorHalfW, BLENDER_CAMERA.sensorHalfH);
-      gl.uniform1i(booksUniforms.uBooksTex, 0);
+    gl.useProgram(booksProg);
+    gl.bindVertexArray(roomVao);
+    gl.uniform2f(booksUniforms.uCoverScale, layout.scaleX, layout.scaleY);
+    gl.uniform2f(booksUniforms.uCamCenter, camCenterX, camCenterY);
+    gl.uniform2f(booksUniforms.uCamAnchor, camAnchorX, camAnchorY);
+    gl.uniform1f(booksUniforms.uCamZoom, camZoom);
+    gl.uniform1f(booksUniforms.uDepthLoaded, activeDepthLoaded);
+    gl.uniform2f(booksUniforms.uCamShift, camShiftX, camShiftY);
+    gl.uniform1f(booksUniforms.uFisheyeLens, activeCam.fisheyeLens);
+    gl.uniform2f(booksUniforms.uSensorHalf, activeCam.sensorHalfW, activeCam.sensorHalfH);
+    gl.uniform1f(booksUniforms.uRoomAspect, activeAspect);
+    gl.uniform1i(booksUniforms.uBooksTex, 0);
 
-      for (let i = 0; i < bookEntries.length; i++) {
-        const b = bookEntries[i];
-        if (b.loaded < 0.005) continue;
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, b.tex);
-        gl.uniform1f(booksUniforms.uBooksLoaded, b.loaded);
-        gl.uniform4fv(booksUniforms.uBooksCrop, b.cropUv);
-        gl.uniform2f(booksUniforms.uBooksCenter, b.cx, b.cy);
-        gl.uniform1f(booksUniforms.uBooksDist, b.avgDist);
-        gl.uniform2fv(booksUniforms.uHopVec, b.hopVec);
-        gl.uniform1f(booksUniforms.uHopScale, b.hopScale);
-        gl.uniform1f(booksUniforms.uBookHop, b.hop);
-        gl.uniform1f(booksUniforms.uBookTilt, b.tilt);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      }
+    for (let i = 0; i < activeBooks.length; i++) {
+      const b = activeBooks[i];
+      if (b.loaded < 0.005) continue;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, b.tex);
+      gl.uniform1f(booksUniforms.uBooksLoaded, b.loaded);
+      gl.uniform4fv(booksUniforms.uBooksCrop, b.cropUv);
+      gl.uniform2f(booksUniforms.uBooksCenter, b.cx, b.cy);
+      gl.uniform1f(booksUniforms.uBooksDist, b.avgDist);
+      gl.uniform2fv(booksUniforms.uHopVec, b.hopVec);
+      gl.uniform1f(booksUniforms.uHopScale, b.hopScale);
+      gl.uniform1f(booksUniforms.uBookHop, b.hop);
+      gl.uniform1f(booksUniforms.uBookTilt, b.tilt);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
     function drawSubjectPass() {
@@ -3516,6 +3656,30 @@ function initFisheyeFloorGallery() {
         gl.uniform3fv(objUniforms.uObjNormal, tile.normal);
         gl.uniform1f(objUniforms.uHalfSize, tile.halfSize * hoverScale);
         gl.uniform1f(objUniforms.uHoverLift, hoverLift);
+        if (tile.arc) {
+          const rSpan = (tile.arc.rOuter - tile.arc.rInner) * 0.5 * hoverScale;
+          const thSpan = (tile.arc.thetaRight - tile.arc.thetaLeft) * 0.5 * hoverScale;
+          const thC = 0.5 * (tile.arc.thetaLeft + tile.arc.thetaRight);
+          gl.uniform4f(
+            objUniforms.uArcParams,
+            tile.arc.rMid - rSpan,
+            tile.arc.rMid + rSpan,
+            thC - thSpan,
+            thC + thSpan
+          );
+          gl.uniform1f(objUniforms.uArcFlipV, tile.arc.flipV);
+          gl.uniform1f(objUniforms.uArcAspect, tile.arc.aspect);
+        } else {
+          gl.uniform4f(objUniforms.uArcParams, 0.0, 0.0, 0.0, 0.0);
+          gl.uniform1f(objUniforms.uArcFlipV, 1.0);
+          gl.uniform1f(objUniforms.uArcAspect, 1.0);
+        }
+        const bgHex = (entry.project.favBg || entry.project.cardBg || '#ffffff').replace('#', '');
+        const bgInt = parseInt(bgHex.length === 3 ? bgHex.split('').map((c) => c + c).join('') : bgHex, 16);
+        const br = Number.isFinite(bgInt) ? ((bgInt >> 16) & 255) / 255 : 1.0;
+        const bg = Number.isFinite(bgInt) ? ((bgInt >> 8) & 255) / 255 : 1.0;
+        const bb = Number.isFinite(bgInt) ? (bgInt & 255) / 255 : 1.0;
+        gl.uniform3f(objUniforms.uCardBg, br, bg, bb);
         gl.uniform1f(objUniforms.uFlatten, isActive ? objFlatten : 0.0);
         gl.uniform1f(objUniforms.uHover, entry.hoverAmt);
         gl.uniform1f(objUniforms.uAlpha, alpha);

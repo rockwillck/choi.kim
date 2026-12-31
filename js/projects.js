@@ -176,6 +176,98 @@ export const ROOM_PROPS = {
   ],
 };
 
+export const PORTRAIT_ROOM_PROPS = {
+  books: [
+    {
+      id: 'book1',
+      src: 'assets/scene/fisheye-portrait-book1.png',
+      cropUv: [0.0426, 0.5903, 0.1873, 0.6654],
+      cx: 0.11494,
+      cy: 0.62787,
+      rx: 0.0753,
+      ry: 0.039,
+      avgDist: 25.955,
+      delay: 0.18,
+      hopVec: [0.018, -0.014],
+      hopScale: 0.15,
+      tiltAmp: 0.12,
+    },
+    {
+      id: 'book2',
+      src: 'assets/scene/fisheye-portrait-book2.png',
+      cropUv: [0.047, 0.5892, 0.1824, 0.6642],
+      cx: 0.11475,
+      cy: 0.62667,
+      rx: 0.0704,
+      ry: 0.039,
+      avgDist: 25.499,
+      delay: 0.09,
+      hopVec: [0.032, -0.024],
+      hopScale: 0.22,
+      tiltAmp: -0.18,
+    },
+    {
+      id: 'book3',
+      src: 'assets/scene/fisheye-portrait-book3.png',
+      cropUv: [0.0519, 0.5874, 0.1695, 0.6583],
+      cx: 0.1107,
+      cy: 0.62284,
+      rx: 0.0611,
+      ry: 0.0369,
+      avgDist: 25.269,
+      delay: 0.0,
+      hopVec: [0.048, -0.036],
+      hopScale: 0.28,
+      tiltAmp: 0.23,
+    },
+  ],
+  booksHitZone: { cx: 0.114, cy: 0.626, rx: 0.088, ry: 0.048, avgDist: 25.55 },
+  plants: [
+    {
+      id: 'plant_tl1',
+      src: 'assets/scene/fisheye-portrait-plant_tl1.png',
+      cropUv: [0.1251, 0.2699, 0.5022, 0.4564],
+      cx: 0.31366,
+      cy: 0.36316,
+      rx: 0.17,
+      ry: 0.084,
+      avgDist: 38.072,
+      frames: 6,
+    },
+    {
+      id: 'plant_tl2',
+      src: 'assets/scene/fisheye-portrait-plant_tl2.png',
+      cropUv: [0.3521, 0.2739, 0.7056, 0.4412],
+      cx: 0.52884,
+      cy: 0.35753,
+      rx: 0.16,
+      ry: 0.076,
+      avgDist: 37.726,
+      frames: 6,
+    },
+    {
+      id: 'plant_lr',
+      src: 'assets/scene/fisheye-portrait-plant_lr.png',
+      cropUv: [0.5984, 0.6522, 1.0, 0.9816],
+      cx: 0.79921,
+      cy: 0.81687,
+      rx: 0.18,
+      ry: 0.148,
+      avgDist: 21.512,
+      frames: 6,
+    },
+  ],
+  deskLamp: { cx: -1.0, cy: -1.0, rx: 0.001, ry: 0.001, avgDist: 40.0 },
+  deskLaptop: { cx: 0.028, cy: 0.3817, rx: 0.095, ry: 0.055, avgDist: 40.301 },
+  dresserLamp: { cx: 0.9927, cy: 0.3606, rx: 0.075, ry: 0.045, avgDist: 42.392 },
+  nightLamp: { cx: -1.0, cy: -1.0, rx: 0.001, ry: 0.001, avgDist: 40.0 },
+  wallArtLink: ROOM_PROPS.wallArtLink,
+  wallArt: [
+    { id: 'Art_Desk2_Frame', cx: 0.0442, cy: 0.3222, hx: 0.058, hy: 0.046, angle: -0.35, spotRx: 0.075, spotRy: 0.055, avgDist: 42.621 },
+    { id: 'Art_Dresser_Frame', cx: 0.9857, cy: 0.3365, hx: 0.032, hy: 0.056, angle: 0.35, spotRx: 0.065, spotRy: 0.058, avgDist: 44.578 },
+  ],
+};
+
 export const FISHEYE_CONFIG = ROOM_SCENE_CONFIG;
 
 /**
@@ -783,12 +875,13 @@ export function buildFloorObjectsLayout(projects, aspect, config = ROOM_SCENE_CO
   const isStandardDesktop = aspect >= 1.54 && aspect <= 1.86;
 
   // Portrait/mobile layout using the dedicated 960x1920 Cycles room (full room + "choi. kim" corner walls):
-  // All 16 icons sit flat on the herringbone floor & red rug (y ∈ [-0.80, +0.16]) keeping the upper room,
-  // window, desk, bookshelf, plants, and "choi. kim" wall lettering 100% unobstructed, ordered by importance
-  // from closest to camera (bottom foreground) to farthest (upper floorboards):
-  //   Tier 1 (closest):  ep1, snickerdoodle, oswin, cbn2path, smilesdb
-  //   Tier 2 (middle):   cycles, pookbook, hewwo-html, pythagora, hwalgi, passionfruit
-  //   Tier 3 (farthest): swoosh, record, empire-vis, chitter, empty-streets
+  // All 16 projects form TWO concentric rings of curved arc-trapezoids (annular sectors) hugging the
+  // circular red rug (r = 9.4) flat on the herringbone floor:
+  //   - Inner Ring (8 sectors): r ∈ [9.80, 12.60]
+  //   - Outer Ring (8 sectors): r ∈ [13.10, 15.85]
+  // Ordered by importance from closest to camera (bottom foreground arcs) to farthest (upper arcs),
+  // with crisp floor gaps at 3 o'clock & 9 o'clock so zero tiles clip even on narrow 9:19.5 phones
+  // and the floor books, plants, desk, bookshelf, and "choi. kim" corner walls stay clear!
   if (isPortrait) {
     const pCam = PORTRAIT_BLENDER_CAMERA;
     const pAspect = config.portraitSceneAspect || 0.5;
@@ -800,48 +893,66 @@ export function buildFloorObjectsLayout(projects, aspect, config = ROOM_SCENE_CO
     pBaseRight = vNorm(pBaseRight);
     const pBaseUp = vNorm(vCross(normal, pBaseRight));
 
-    // [ndcX, ndcY, yawDeg, sizeMul] in viewport NDC
-    const mobileScatter = {
-      // Tier 1 — closest to camera (bottom foreground floorboards & lower rug edge)
-      'ep1':           [-0.48, -0.78, -7, 1.08],
-      'snickerdoodle': [ 0.24, -0.78,  6, 1.08],
-      'oswin':         [-0.68, -0.54, -8, 1.05],
-      'smilesdb':      [-0.08, -0.58, -5, 1.05],
-      'cbn2path':      [ 0.66, -0.54,  7, 1.05],
-      // Tier 2 — middle distance (mid floorboards & rug perimeter around roaming chibi William)
-      'pythagora':     [-0.68, -0.12,  8, 0.99],
-      'pookbook':      [-0.30, -0.36,  7, 0.99],
-      'hewwo-html':    [ 0.34, -0.34, -8, 0.98],
-      'cycles':        [ 0.68, -0.24, -6, 0.99],
-      'hwalgi':        [-0.28, -0.08,  6, 0.97],
-      'passionfruit':  [ 0.30, -0.08, -7, 0.97],
-      // Tier 3 — farthest from camera (upper floorboards below desk, plants & bookshelf)
-      'record':        [-0.70,  0.06, -9, 0.92],
-      'empire-vis':    [-0.40,  0.14,  7, 0.91],
-      'chitter':       [ 0.00,  0.16, -7, 0.91],
-      'swoosh':        [ 0.38,  0.14,  7, 0.91],
-      'empty-streets': [ 0.68,  0.02,  6, 0.91],
+    const DEG = Math.PI / 180;
+    // Screen-RIGHT world angle = 36 deg, Screen-UP = 126 deg, Screen-DOWN = -54 deg
+    // 8 sector centers symmetrically straddling the horizontal & vertical axes (gaps at 3 & 9 o'clock!):
+    //   Lower semicircle (closest to camera, left -> right): s0=-121.5, s1=-76.5, s2=-31.5, s3=+13.5
+    //   Upper semicircle (farther from camera, left -> right): s4=+193.5, s5=+148.5, s6=+103.5, s7=+58.5
+    // [ring (0=inner, 1=outer), centerDeg, spanDeg, isUpper]
+    const arcSlots = {
+      // Tier 1 (most important — bottom foreground arcs closest to camera!)
+      'ep1':           [0,  -76.5, 38.0, false],
+      'snickerdoodle': [0,  -31.5, 38.0, false],
+      'oswin':         [1,  -76.5, 38.5, false],
+      'cbn2path':      [1,  -31.5, 38.5, false],
+      'smilesdb':      [0,   13.5, 37.5, false],
+      // Tier 2 (middle — flanks & mid-upper inner ring)
+      'pythagora':     [0, -121.5, 37.5, false],
+      'cycles':        [1,   13.5, 37.5, false],
+      'pookbook':      [1, -115.5, 34.0, false], // Slightly trimmed right of the 3 jumping books at -138°!
+      'hewwo-html':    [0,   58.5, 37.5, true],
+      'hwalgi':        [0,  193.5, 37.5, true],
+      'passionfruit':  [0,  103.5, 38.0, true],
+      // Tier 3 (farthest — upper/back outer ring below plants & bookshelf)
+      'record':        [0,  148.5, 38.0, true],
+      'swoosh':        [1,   58.5, 37.5, true],
+      'chitter':       [1,  103.5, 38.5, true],
+      'empire-vis':    [1,  148.5, 38.5, true],
+      'empty-streets': [1,  193.5, 36.5, true],
     };
 
     const floorPlaneZ = config.floorZ;
-    const distSizeK = Math.min(0.082, Math.max(0.062, 0.068 + (aspect - 0.45) * 0.035));
+    const rings = [
+      { rInner: 9.75, rOuter: 12.35 },
+      { rInner: 12.80, rOuter: 15.30 },
+    ];
 
     const tiles = projects.map((project, index) => {
-      const slot = mobileScatter[project.slug] || [0, -0.25, 0, 1];
-      const ray = unprojectNdcToRoomRay(slot[0], slot[1], pScaleX, pScaleY, pCam);
-      let pos = project.floorPos.slice();
-      let halfSize = project.halfSize;
-      if (ray && ray[2] < -0.05) {
-        const t = (floorPlaneZ - pCam.loc[2]) / ray[2];
-        pos = [pCam.loc[0] + ray[0] * t, pCam.loc[1] + ray[1] * t, floorPlaneZ];
-        const dist = Math.hypot(pos[0] - pCam.loc[0], pos[1] - pCam.loc[1], pos[2] - pCam.loc[2]);
-        halfSize = Math.max(1.25, Math.min(2.55, dist * distSizeK * (slot[3] || 1)));
-      }
+      const slot = arcSlots[project.slug] || [0, -76.5, 38.0, false];
+      const { rInner, rOuter } = rings[slot[0]];
+      const rMid = 0.5 * (rInner + rOuter);
+      const rDepth = rOuter - rInner;
+      const thMid = slot[1] * DEG;
+      const halfSpan = (slot[2] * 0.5) * DEG;
+      const isUpper = Boolean(slot[3]);
 
-      const yaw = (slot[2] * Math.PI) / 180;
-      const cy = Math.cos(yaw);
-      const sy = Math.sin(yaw);
-      const rightAxis = vNorm(vAdd(vScale(pBaseRight, cy), vScale(pBaseUp, sy)));
+      // Orient left-to-right visually in BOTH semicircles so favicons are never upside-down or mirrored!
+      // Upper semicircle: left is larger angle (thMid + halfSpan), right is smaller angle (thMid - halfSpan).
+      // Lower semicircle: left is smaller angle (thMid - halfSpan), right is larger angle (thMid + halfSpan).
+      const thetaLeft = isUpper ? thMid + halfSpan : thMid - halfSpan;
+      const thetaRight = isUpper ? thMid - halfSpan : thMid + halfSpan;
+      const flipV = isUpper ? 1.0 : -1.0;
+
+      // Isotropic arc aspect = arc length at mid-radius divided by radial depth
+      const arcChord = rMid * (halfSpan * 2.0);
+      const arcAspect = Math.max(1.15, arcChord / Math.max(0.5, rDepth));
+
+      const pos = [Math.cos(thMid) * rMid, Math.sin(thMid) * rMid, floorPlaneZ];
+      const halfSize = rDepth * 0.52;
+
+      // Local tangent right/up axes for smooth click-to-zoom morphing
+      const tanSign = isUpper ? -1.0 : 1.0;
+      const rightAxis = vNorm([-Math.sin(thMid) * tanSign, Math.cos(thMid) * tanSign, 0]);
       const upAxis = vNorm(vCross(normal, rightAxis));
       const [restNdcX, restNdcY, restDist] = projectRoomPointToNdc(pos, pCam.loc, pScaleX, pScaleY, pCam);
 
@@ -856,6 +967,17 @@ export function buildFloorObjectsLayout(projects, aspect, config = ROOM_SCENE_CO
         restNdcX,
         restNdcY,
         restDist,
+        arc: {
+          rInner,
+          rOuter,
+          rMid,
+          thMid,
+          halfSpan,
+          thetaLeft,
+          thetaRight,
+          flipV,
+          aspect: arcAspect,
+        },
       };
     });
 
